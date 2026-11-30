@@ -4,14 +4,25 @@ import LiseuseSkeleton from "./LiseuseSkeleton";
 import DebatePageSkeleton from "@/app/[legislature]/dossier/[id]/debat/DebatePageSkeleton";
 import SkeletonStatus from "./SkeletonStatus";
 
+/**
+ * Aperçu d'un dossier (PreviewTab) : colonne latérale (documents,
+ * informations, rapporteurs) et colonne principale (résumé, chronologie).
+ * Le haut des colonnes est exact ; la hauteur des cartes dépend du dossier
+ * (de 160 à près de 900 px pour la première) : on retient des valeurs
+ * médianes, mesurées sur des dossiers actifs.
+ */
+const HAUTEURS_LATERALES = [280, 230, 128];
+const HAUTEUR_RESUME = 170;
+const HAUTEUR_CHRONOLOGIE = 700;
+
 export function DossierPreviewSkeleton({ fullWidth = false }: { fullWidth?: boolean }) {
   return (
     <SkeletonStatus label="Chargement de l’aperçu du dossier">
       <div className="container">
         {!fullWidth && (
           <Stack spacing={3} sx={{ flex: 2, minWidth: 0 }}>
-            {[0, 1, 2].map(index => (
-              <Box key={index} sx={{ bgcolor: "grey.100", p: 3, borderRadius: "16px" }}>
+            {HAUTEURS_LATERALES.map((hauteur, index) => (
+              <Box key={index} sx={{ bgcolor: "grey.100", p: 3, borderRadius: "16px", height: hauteur, overflow: "hidden" }}>
                 <Skeleton width="75%" height={32} sx={{ mb: 2 }} />
                 <Skeleton width="90%" /><Skeleton width="65%" /><Skeleton width="80%" />
               </Box>
@@ -19,10 +30,10 @@ export function DossierPreviewSkeleton({ fullWidth = false }: { fullWidth?: bool
           </Stack>
         )}
         <Stack spacing={3} sx={{ flex: 5, minWidth: 0 }}>
-          <Box sx={{ bgcolor: "grey.100", p: 3, borderRadius: "16px" }}>
+          <Box sx={{ bgcolor: "grey.100", p: 3, borderRadius: "16px", height: HAUTEUR_RESUME, overflow: "hidden" }}>
             <Skeleton width="55%" height={32} /><Skeleton width="95%" /><Skeleton width="85%" /><Skeleton width="90%" />
           </Box>
-          <Box sx={{ p: 3, border: 1, borderColor: "grey.200", borderRadius: "16px" }}>
+          <Box sx={{ p: 3, border: 1, borderColor: "grey.200", borderRadius: "16px", height: HAUTEUR_CHRONOLOGIE, overflow: "hidden" }}>
             <Skeleton width="45%" height={36} sx={{ mb: 2 }} />
             {[0, 1, 2, 3, 4].map(index => (
               <Stack key={index} direction="row" spacing={2} sx={{ py: 2 }}>
