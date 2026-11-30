@@ -9,17 +9,21 @@ import ErreurChargement from "@/components/ErreurChargement";
 import { useParams } from "next/navigation";
 import { getActeurBySlug } from "@/data/getActeurBySlug";
 import AmendementCard from "@/components/folders/AmendementCard";
-import {
-  Stack,
-  Select,
-  MenuItem,
-  Typography,
-  Box,
-} from "@mui/material";
+import { Typography, Box } from "@mui/material";
 import SearchInput from "@/components/SearchInput";
 import debounce from "@/utils/debounce";
 import Pagination from "@/components/Pagination";
 import { DeputeListSkeleton } from "@/components/navigation/DeputeTabSkeleton";
+import {
+  BarreFiltres,
+  LigneResultat,
+  OPTIONS_ORDRE,
+  SelectFiltre,
+  type Ordre,
+} from "@/components/filtres/FiltresListe";
+
+/** Sort des amendements : tous, ou l'un d'eux. */
+const OPTIONS_SORT: [string, string][] = [["", "Tous les sorts"], ...sortAmendementPossible.map((s): [string, string] => [s, s])];
 
 /** Amendements affichés par page. */
 const PAR_PAGE = 20;
@@ -29,6 +33,7 @@ export default function Amendements() {
   const [value, setValue] = React.useState("");
   const [search, setSearch] = React.useState("");
   const [sortAmendement, setSortAmendement] = React.useState("");
+  const [ordre, setOrdre] = React.useState<Ordre>("recent");
   const [page, setPage] = React.useState(1);
 
   const { data: acteur } = useQuery({
@@ -39,10 +44,16 @@ export default function Amendements() {
   // Lu par une route du site (notre base, l'API Tricoteuses en repli) plutôt
   // que directement dans l'API : sa lenteur faisait afficher « Aucun amendement ».
   const { data: result, isPending, isError, refetch } = useQuery({
-    queryKey: ["amendements", page, acteur?.uid, sortAmendement, search],
+    queryKey: ["amendements", page, acteur?.uid, sortAmendement, search, ordre],
     queryFn: async ({ signal }) => {
       if (!acteur?.uid) return null;
-      const parametres = new URLSearchParams({ page: String(page), perPage: String(PAR_PAGE), sortAmendement, search });
+      const parametres = new URLSearchParams({
+        page: String(page),
+        perPage: String(PAR_PAGE),
+        sortAmendement,
+        search,
+        ordre,
+      });
       return await lireJson<PaginatedResponse<AmendementActeur>>(
         `/api/acteurs/${acteur.uid}/amendements?${parametres}`,
         signal,
@@ -73,48 +84,45 @@ export default function Amendements() {
     setSortAmendement(newSort);
     setPage(1);
   };
+  const filtresModifies = !!sortAmendement || ordre !== "recent";
+  const effacerFiltres = () => {
+    setSortAmendement("");
+    setOrdre("recent");
+    setPage(1);
+  };
 
   return (
     <Box sx={{ width: "100%" }}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ mb: 3 }}>
-        <SearchInput
-          value={value}
-          onChange={handleSearchChange}
-          placeholder="Rechercher par mot-clé ou numéro…"
-        />
-        <Select
-          value={sortAmendement}
-          onChange={(e) => handleSortChange(e.target.value)}
-          displayEmpty
-          variant="outlined"
-          size="small"
-          sx={{
-            minWidth: 220,
-            borderRadius: "30px",
-            bgcolor: "white",
-            "& .MuiOutlinedInput-notchedOutline": {
-              borderColor: "grey.200",
-            },
-            "&:hover .MuiOutlinedInput-notchedOutline": {
-              borderColor: "grey.300",
-            },
-            "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-              borderColor: "grey.700",
-              borderWidth: "1px",
-            },
-            "& .MuiSelect-select": {
-              pl: 2,
-            },
-          }}
+      <Box sx={{ mb: 2 }}>
+        <BarreFiltres
+          recherche={
+            <SearchInput value={value} onChange={handleSearchChange} placeholder="Rechercher par mot-clé ou numéro" />
+          }
         >
-          <MenuItem value="">Tous les statuts</MenuItem>
-          {sortAmendementPossible.map((sort) => (
-            <MenuItem key={sort} value={sort}>
-              {sort}
-            </MenuItem>
-          ))}
-        </Select>
-      </Stack>
+          <SelectFiltre
+            valeur={sortAmendement}
+            onChange={handleSortChange}
+            options={OPTIONS_SORT}
+            ariaLabel="Sort de l'amendement"
+          />
+          <SelectFiltre
+            valeur={ordre}
+            onChange={(v) => {
+              setOrdre(v);
+              setPage(1);
+            }}
+            options={OPTIONS_ORDRE}
+            ariaLabel="Ordre"
+            valeurParDefaut="recent"
+          />
+        </BarreFiltres>
+        <LigneResultat
+          total={pagination?.total}
+          unite={["amendement", "amendements"]}
+          resume={[sortAmendement && sortAmendement.toLowerCase(), ordre === "ancien" && "plus anciens d'abord"]}
+          onEffacer={filtresModifies ? effacerFiltres : undefined}
+        />
+      </Box>
 
       {isError && <ErreurChargement onRetry={() => refetch()} />}
       {isPending && <DeputeListSkeleton variant="amendements" showFilters={false} />}

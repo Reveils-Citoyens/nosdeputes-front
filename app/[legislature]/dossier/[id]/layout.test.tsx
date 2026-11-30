@@ -16,6 +16,9 @@ vi.mock("@/data/getDossierCounts", () => ({
   getScrutinCount: async () => state.votes,
 }));
 vi.mock("@/data/mongo/getDossierEnrichment", () => ({ getDossierEnrichment: async () => null }));
+vi.mock("@/data/mongo/controleAN", () => ({
+  organeDuDossier: async (id: string) => (id === "DLR5L17N55017" ? "PO879195" : null),
+}));
 vi.mock("./dataFunctions", () => ({ getCurrentStatus: () => "" }));
 vi.mock("@/components/folders/HeroSection", () => ({ HeroSection: () => null }));
 vi.mock("@/components/folders/ComprendreBanner", () => ({ default: () => null }));
@@ -51,5 +54,10 @@ describe("Priorité des onglets dossiers", () => {
     state.code = code;
     expect(await render()).toContain('data-comptes-rendus="true"');
     expect(state.getDebats).not.toHaveBeenCalled();
+  });
+  it("renvoie le dossier d'un rapport de mission vers la page de la mission", async () => {
+    state.code = "19";
+    const rendu = Layout({ params: Promise.resolve({ legislature: "17", id: "DLR5L17N55017" }), children: <p>Contenu</p> });
+    await expect(rendu).rejects.toMatchObject({ digest: expect.stringContaining("/controle/PO879195") });
   });
 });

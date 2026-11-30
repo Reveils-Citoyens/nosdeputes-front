@@ -131,6 +131,23 @@ describe("adresses", () => {
   });
 });
 
+describe("chambre", () => {
+  it("un sénateur relève du Sénat, un député de l'Assemblée", () => {
+    const senateur = acteurDepuisAN(acteur(mandat("PM9", "SENAT", "PO9", "2023-10-01", null)));
+    expect(senateur.chambre).toBe("SN");
+    expect(acteurDepuisAN(acteur(DEPUTE)).chambre).toBe("AN");
+    // Ancien député devenu sénateur : le mandat le plus récent l'emporte.
+    const passe = acteurDepuisAN(
+      acteur(mandat("PM8", "ASSEMBLEE", "PO1", "2017-06-21", "2022-06-21"), mandat("PM9", "SENAT", "PO9", "2023-10-01", null))
+    );
+    expect(passe.chambre).toBe("SN");
+  });
+  it("les organes du Sénat relèvent du Sénat", () => {
+    expect(organeDepuisAN({ uid: "PO211493", codeType: "COMSENAT" }).chambre).toBe("SN");
+    expect(organeDepuisAN({ uid: "PO420120", codeType: "COMPER" }).chambre).toBe("AN");
+  });
+});
+
 describe("organeDepuisAN", () => {
   it("garde les couleurs affichées par le site", () => {
     const brut = { uid: "PO845419", codeType: "GP", libelle: "Socialistes", libelleAbrev: "SOC", libelleAbrege: "SOC", couleurAssociee: "#F5B4CE", viMoDe: { dateDebut: "2024-07-18", dateFin: null } };

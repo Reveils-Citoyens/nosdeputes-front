@@ -6,13 +6,21 @@ import Typography from "@mui/material/Typography";
 import Stack from "@mui/material/Stack";
 import Paper from "@mui/material/Paper";
 import Link from "next/link";
-import Chip from "@mui/material/Chip"; // Import du Chip
+import Chip from "@mui/material/Chip";
+import Tooltip from "@mui/material/Tooltip";
 import DescriptionIcon from "@mui/icons-material/Description";
 import { Vote, Scrutin, Dossier } from "@prisma/client";
 import StatusChip from "@/components/StatusChip";
 import CircleDiv from "@/icons/CircleDiv";
 import LienSource from "@/components/LienSource";
 import { urlScrutin } from "@/lib/sourcesAN";
+import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
+import Collapse from "@mui/material/Collapse";
+import Skeleton from "@mui/material/Skeleton";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import { VotesGroups } from "@/app/[legislature]/dossier/[id]/votes/VotesGroups";
+import { useScrutinVotes } from "@/app/[legislature]/dossier/[id]/votes/useScrutinVotes";
 
 const VOTE_COLOR = {
   pour: "green",
@@ -33,24 +41,35 @@ function getScrutinStatus(label: string | null, pour: number, contre: number) {
     const s = label.toLowerCase();
     // Tester "n'a pas adopté" AVANT "adopté" pour éviter le faux positif
     if (s.includes("n'a pas adopté") || s.includes("na pas adopté") || s.includes("rejeté"))
-      return { status: "error" as const, label };
+      return { status: "error" as const, label: "Non adopté" };
     if (s.includes("adopté"))
-      return { status: "validated" as const, label };
+      return { status: "validated" as const, label: "Adopté" };
   }
+  // Annonce absente : déduit du décompte.
   if (pour > contre) return { status: "validated" as const, label: "Adopté" };
-  return { status: "error" as const, label: "Rejeté" };
+  return { status: "error" as const, label: "Non adopté" };
 }
 
 type ScrutinWithDossier = Scrutin & {
   dossierRef?: Dossier | null;
 };
 
-export function DeputeVoteCard({ 
-  vote, 
-  scrutin 
-}: { 
-  vote: Vote; 
-  scrutin: ScrutinWithDossier 
+/** Ligne d'un groupe, dans une phrase : « son groupe a voté pour ». */
+const LIGNE_LIBELLE = {
+  pour: "a voté pour",
+  contre: "a voté contre",
+  abstention: "s'est abstenu",
+};
+
+export function DeputeVoteCard({
+  vote,
+  scrutin,
+  ligneGroupe,
+}: {
+  vote: Vote;
+  scrutin: ScrutinWithDossier;
+  /** Ligne de son groupe, quand le vote s'en écarte. */
+  ligneGroupe?: keyof typeof LIGNE_LIBELLE | null;
 }) {
   const totalVotes = scrutin.pour + scrutin.contre + scrutin.abstentions;
   const pctPour = totalVotes > 0 ? (scrutin.pour / totalVotes) * 100 : 0;
@@ -60,6 +79,10 @@ export function DeputeVoteCard({
   
   const userVoteColor = VOTE_COLOR[vote.positionVote as keyof typeof VOTE_COLOR] || "gray";
   const userVoteLabel = VOTE_LABEL[vote.positionVote as keyof typeof VOTE_LABEL] || vote.positionVote;
+
+  // Détail du scrutin par groupe, chargé au premier dépliage seulement.
+  const [detailOuvert, setDetailOuvert] = React.useState(false);
+  const { data: votesScrutin, isPending, isError, refetch } = useScrutinVotes(scrutin.uid, detailOuvert);
 
   return (
     <Paper
@@ -106,7 +129,7 @@ export function DeputeVoteCard({
               />
             )}
             <LienSource href={urlScrutin(scrutin.uid)} type="scrutin">
-              Analyse officielle du scrutin
+              Analyse officielle
             </LienSource>
           </Stack>
           <StatusChip
@@ -123,32 +146,72 @@ export function DeputeVoteCard({
       </Box>
 
       {/* Cœur de la carte */}
-      <Stack direction={{ xs: "column", md: "row" }} spacing={3} alignItems={{ xs: "flex-start", md: "center" }}>
+      <Stack direction={{ xs: "column", md: "row" }} spacing={{ xs: 1.5, md: 2.5 }} alignItems={{ xs: "flex-start", md: "center" }}>
         
-        <Box 
-          sx={{ 
-            display: "flex", 
-            alignItems: "center", 
-            gap: 1.5, 
-            bgcolor: "grey.50", 
-            py: 1, 
-            px: 2, 
+        {/* Position du député : largeur fixée par son contenu, sur une ligne ;
+            la délégation en dessous, plutôt qu'en coin comprimé. */}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            bgcolor: "grey.50",
+            py: 0.5,
+            px: 1.25,
             borderRadius: 2,
             border: "1px solid",
             borderColor: "grey.200",
-            minWidth: 200
+            flexShrink: 0,
           }}
         >
-          <CircleDiv color={userVoteColor} size={12} />
-          <Typography variant="body2" fontWeight="bold" sx={{ color: "text.primary" }}>
-            {userVoteLabel}
-          </Typography>
-          {vote.parDelegation && (
-             <Typography variant="caption" color="text.secondary" fontStyle="italic">
-               (par dél.)
-             </Typography>
-          )}
+          <CircleDiv color={userVoteColor} size={10} />
+          <Box>
+            <Typography variant="body2" fontWeight="bold" sx={{ color: "text.primary", whiteSpace: "nowrap" }}>
+              {userVoteLabel}
+            </Typography>
+            {vote.parDelegation && (
+              <Tooltip
+                title="Vote confié à un collègue présent en séance, qui l'a émis en son nom."
+                placement="top"
+                arrow
+                enterTouchDelay={0}
+              >
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ display: "block", lineHeight: 1.3, cursor: "help", whiteSpace: "nowrap" }}
+                >
+                  par délégation
+                </Typography>
+              </Tooltip>
+            )}
+          </Box>
         </Box>
+
+        {ligneGroupe ? (
+          <Tooltip
+            title={`Son groupe ${LIGNE_LIBELLE[ligneGroupe]} : c'est la position d'au moins deux tiers de ses votants.`}
+            placement="top"
+            arrow
+            enterTouchDelay={0}
+          >
+            <Chip
+              label="Contre son groupe"
+              size="small"
+              variant="outlined"
+              sx={{
+                height: 26,
+                fontSize: "0.75rem",
+                fontWeight: 600,
+                flexShrink: 0,
+                borderColor: "warning.main",
+                color: "warning.dark",
+                bgcolor: "#FFF8E1",
+                cursor: "help",
+              }}
+            />
+          </Tooltip>
+        ) : null}
 
         <Box sx={{ flexGrow: 1, width: "100%" }}>
           <Box sx={{ display: "flex", justifyContent: "space-between", mb: 0.5 }}>
@@ -164,7 +227,52 @@ export function DeputeVoteCard({
           </Stack>
         </Box>
 
+        {/* Détail par groupe, au bout de la rangée plutôt que sur une ligne à part. */}
+        <Button
+          size="small"
+          color="inherit"
+          onClick={() => setDetailOuvert((o) => !o)}
+          aria-expanded={detailOuvert}
+          aria-controls={`detail-${scrutin.uid}`}
+          endIcon={
+            <ExpandMoreIcon sx={{ transition: "transform .2s", transform: detailOuvert ? "rotate(180deg)" : "none" }} />
+          }
+          sx={{
+            flexShrink: 0,
+            textTransform: "none",
+            fontWeight: 600,
+            color: "text.secondary",
+            whiteSpace: "nowrap",
+            px: 1,
+            ml: { xs: -1, md: 0 },
+          }}
+        >
+          Détail par groupe
+        </Button>
       </Stack>
+
+      {/* Le même détail que sur les pages dossiers : son groupe en tête, sa
+          carte signalée. Démonté une fois replié : pas d'espace laissé. */}
+      <Collapse in={detailOuvert} unmountOnExit>
+        <Box
+          id={`detail-${scrutin.uid}`}
+          sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, overflow: "hidden", bgcolor: "grey.50" }}
+        >
+          {isError ? (
+            <Alert severity="warning" action={<Button onClick={() => void refetch()}>Réessayer</Button>}>
+              Impossible de charger le détail des votes.
+            </Alert>
+          ) : isPending ? (
+            <Box role="status" aria-label="Chargement du détail des votes" sx={{ p: 2 }}>
+              <Skeleton height={48} />
+              <Skeleton height={48} />
+              <Skeleton height={48} />
+            </Box>
+          ) : (
+            <VotesGroups votes={votesScrutin ?? []} acteurUid={vote.acteurRefUid} />
+          )}
+        </Box>
+      </Collapse>
     </Paper>
   );
 }

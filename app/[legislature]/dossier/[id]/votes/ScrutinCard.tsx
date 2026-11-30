@@ -11,8 +11,7 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import HowToVoteIcon from "@mui/icons-material/HowToVote";
 
 import type { ScrutinSummary } from "@/data/getDossierVotesSummary";
-import type { VoteWithActeur } from "./votes.type";
-import { useQuery } from "@tanstack/react-query";
+import { useScrutinVotes } from "./useScrutinVotes";
 import { Alert, Button, Skeleton } from "@mui/material";
 import StatusChip from "@/components/StatusChip";
 import { VotesGroups } from "./VotesGroups";
@@ -48,18 +47,7 @@ export function ScrutinCard({
   typeVote?: string | null;
 }) {
   const [expanded, setExpanded] = React.useState(false);
-  const { data: votes, isPending, isError, refetch } = useQuery({
-    queryKey: ["scrutin-votes", scrutin.uid],
-    enabled: expanded,
-    staleTime: 60_000,
-    queryFn: async ({ signal }): Promise<VoteWithActeur[]> => {
-      const response = await fetch(`/api/scrutins/${encodeURIComponent(scrutin.uid)}/votes`, { signal });
-      if (!response.ok) throw new Error("Votes unavailable");
-      const data = await response.json();
-      if (!Array.isArray(data.votes)) throw new Error("Invalid votes response");
-      return data.votes;
-    },
-  });
+  const { data: votes, isPending, isError, refetch } = useScrutinVotes(scrutin.uid, expanded);
   const totalVotes = scrutin.pour + scrutin.contre + scrutin.abstentions;
   const pctPour = totalVotes > 0 ? (scrutin.pour / totalVotes) * 100 : 0;
   const pctContre = totalVotes > 0 ? (scrutin.contre / totalVotes) * 100 : 0;

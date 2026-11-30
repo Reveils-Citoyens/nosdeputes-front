@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { searchDossierParTitre } from "@/data/mongo/searchDossierParTitre";
+import { codesDeFamille } from "@/lib/famillesDossiers";
+import { rechercheAssezLongue } from "@/lib/synonymesRecherche";
 
 export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
   const q = sp.get("q")?.trim() ?? "";
 
-  if (!q || q.length < 5) {
+  if (!q || !rechercheAssezLongue(q)) {
     if (!sp.has("skip")) return NextResponse.json([]);
     return NextResponse.json({ items: [], total: 0 });
   }
@@ -22,11 +24,13 @@ export async function GET(request: NextRequest) {
   const codeProcedure = sp.get("codeProcedure") ?? undefined;
   const badge = sp.get("badge") ?? undefined;
   const theme = sp.get("theme") ?? undefined;
+  const commission = sp.get("commission") ?? undefined;
+  const codesProcedure = codeProcedure ? undefined : codesDeFamille(sp.get("famille"));
 
   try {
     // Pour la navbar/home (pas de skip), on continue de renvoyer juste le tableau
     // pour rétrocompatibilité. Avec skip/limit explicites on renvoie { items, total }.
-    const result = await searchDossierParTitre(q, { limit, skip, legislature, sort, codeProcedure, badge, theme });
+    const result = await searchDossierParTitre(q, { limit, skip, legislature, sort, codeProcedure, codesProcedure, badge, theme, commission });
 
     if (skip === 0 && !sp.has("skip")) {
       // Rétrocompatibilité : navbar et SearchBar attendent un tableau plat

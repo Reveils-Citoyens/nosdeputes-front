@@ -90,6 +90,15 @@ const LIBELLES_TYPE_ORGANE: Record<string, string> = {
   GOUVERNEMENT: "Gouvernement",
 };
 
+/**
+ * Chambre d'un organe, d'après son type : les organes du Sénat (commissions,
+ * délégations, groupes) ont un code qui finit par SENAT. La base de
+ * l'Assemblée les décrit aussi, pour la navette et les commissions mixtes.
+ */
+export function chambreOrgane(codeType: string | null): "AN" | "SN" {
+  return codeType && /SENAT$/.test(codeType) ? "SN" : "AN";
+}
+
 export function organeDepuisAN(brut: any, couleurs: CouleursGroupes = {}): Organe {
   const vie = brut?.viMoDe ?? {};
   const dateFin = dateISO(vie.dateFin);
@@ -107,7 +116,7 @@ export function organeDepuisAN(brut: any, couleurs: CouleursGroupes = {}): Organ
     libelleTronque: null,
     organeParentRefUid: valeur(brut?.organeParent),
     regime: valeur(brut?.regime),
-    chambre: "AN",
+    chambre: chambreOrgane(codeType),
     actif: dateFin === null,
     legislature: entier(brut?.legislature),
     numCirco: entier(brut?.lieu?.numCirco),
@@ -229,6 +238,11 @@ export function acteurDepuisAN(brut: any, organesClos: ReadonlySet<string> = new
   const principal = depute ?? ministre;
   const groupe = depute ? enCours("GP") : undefined;
   const commission = depute ? enCours("COMPER") : undefined;
+  // Sénateur : son dernier mandat de parlementaire est au Sénat (les mandats
+  // sont du plus récent au plus ancien). La base de l'Assemblée décrit les
+  // sénateurs rapporteurs d'un texte ou membres d'une commission mixte.
+  const dernierMandatParlementaire = mandats.find((m) => m.typeOrgane === "ASSEMBLEE" || m.typeOrgane === "SENAT");
+  const chambre = dernierMandatParlementaire?.typeOrgane === "SENAT" ? "SN" : "AN";
   const prenom = valeur(ident.prenom) ?? "";
   const nom = valeur(ident.nom) ?? "";
   const adresses = liste(brut?.adresses?.adresse);
@@ -259,7 +273,7 @@ export function acteurDepuisAN(brut: any, organesClos: ReadonlySet<string> = new
     commissionPermanenteRefUid: commission?.organeRefUid ?? null,
     fonctionCommissionPermanente: commission?.libQualite ?? null,
     urlImage: urlPhoto(brut.uid),
-    chambre: "AN",
+    chambre,
     compteTwitter: reseau("24"),
     compteBluesky: null,
     senatMatricule: null,

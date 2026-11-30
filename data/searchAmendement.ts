@@ -68,17 +68,19 @@ type SearchAmendementParams = {
     }
 );
 
+// « effacé », autre état de l'open data, n'y figure pas : il marque des
+// fiches vidées par l'Assemblée (ni dépôt ni publication, 4 sur la 17e
+// législature), pas un sort d'amendement. « Satisfait ou sans objet » non
+// plus : aucun amendement de la 17e législature, le filtre restait vide.
 export const sortAmendementPossible = [
   "A discuter",
   "Adopté",
-  "effacé",
   "En traitement",
   "Irrecevable",
   "Irrecevable 40",
   "Non soutenu",
   "Rejeté",
   "Retiré",
-  "Satisfait ou sans objet",
   "Tombé",
 ] as const;
 

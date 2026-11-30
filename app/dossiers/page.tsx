@@ -8,6 +8,8 @@ import { FilterContainer } from "@/components/FilterContainer";
 import { Filter } from "@/components/folderHomePage/Filter";
 
 import DossierList from "@/components/folderHomePage/DossierList";
+import { getOrganesControle } from "@/data/mongo/controleAN";
+import { getCommissionsPermanentes } from "@/data/mongo/commissionsDossiers";
 import { SITE_URL } from "@/lib/site";
 import { ALTERNATE_FLUX_GENERAL } from "@/lib/rss";
 import { openGraphPage } from "@/lib/metadata";
@@ -26,6 +28,10 @@ export const metadata: Metadata = {
 };
 
 export default async function Dossiers() {
+  // Commissions d'enquête et missions d'information, classées par leurs
+  // réunions : bandeau « En ce moment » et famille « Contrôle et enquêtes ».
+  const [controle, commissions] = await Promise.all([getOrganesControle(), getCommissionsPermanentes()]);
+
   return (
     <Container
       sx={{
@@ -41,13 +47,13 @@ export default async function Dossiers() {
       <Stack spacing={3} useFlexGap flex={2} maxWidth={300}>
         <React.Suspense>
           <FilterContainer>
-            <Filter />
+            <Filter commissions={commissions} />
           </FilterContainer>
         </React.Suspense>
       </Stack>
       <Stack spacing={3} flex={5} sx={{ minWidth: 0 }}>
         <React.Suspense>
-          <DossierList />
+          <DossierList controle={controle} />
         </React.Suspense>
       </Stack>
     </Container>

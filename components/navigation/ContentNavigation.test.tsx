@@ -18,6 +18,7 @@ vi.mock("next/link", () => ({ default: (props: React.ComponentProps<typeof Navig
 vi.mock("@/data/mongo/getThemeGroupCounts", () => ({ getThemeGroupCounts: async () => ({}) }));
 vi.mock("@/data/mongo/getDossiersByThemeGroup", () => ({ getDossiersByThemeGroup: async () => ({ items: [], total: 0 }) }));
 vi.mock("@/components/ccomptes/CComptesSection", () => ({ CComptesSection: () => null }));
+vi.mock("@/components/themes/ControleDuTheme", () => ({ ControleDuTheme: () => null }));
 
 beforeEach(() => { state.links.clear(); vi.clearAllMocks(); });
 function activate(href: string) {

@@ -14,6 +14,7 @@ import {
   CODE_POSTAL_RE,
   searchActeurParCodePostalTricoteuses,
 } from "@/data/autocomplet/searchParCodePostal";
+import { contientSigle } from "@/lib/synonymesRecherche";
 
 export type SearchAllResults = {
   deputes: ActeurSearchResult[];
@@ -46,20 +47,23 @@ export function searchAllSections(
   } = {}
 ) {
   const q = query.trim();
+  const legislature = options.legislature && options.legislature.trim()
+    ? options.legislature.trim()
+    : "17";
+  const sort: SortMode = options.sort === "date" ? "date" : "relevance";
   if (q.length < 5) {
+    // Un sigle court (« PLF », « IA ») ne cherche que les dossiers, dont les
+    // titres portent sa forme développée ; ailleurs, il serait du bruit.
     return {
       deputes: Promise.resolve([] as ActeurSearchResult[]),
-      dossiers: Promise.resolve({ items: [] as DossierSearchResult[], total: 0 }),
+      dossiers: contientSigle(q)
+        ? searchDossierParTitre(q, { limit: PER_SECTION, legislature, sort })
+        : Promise.resolve({ items: [] as DossierSearchResult[], total: 0 }),
       amendements: Promise.resolve({ items: [] as AmendementSearchResult[], total: 0 }),
       questions: Promise.resolve({ items: [] as QuestionSearchResult[], total: 0 }),
       debats: Promise.resolve({ items: [] as DebatSearchResult[], total: 0 }),
     };
   }
-
-  const legislature = options.legislature && options.legislature.trim()
-    ? options.legislature.trim()
-    : "17";
-  const sort: SortMode = options.sort === "date" ? "date" : "relevance";
 
   return {
     // Un code postal désigne les députés des circonscriptions qui le couvrent,

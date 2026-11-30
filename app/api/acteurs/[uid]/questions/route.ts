@@ -8,7 +8,8 @@ const TYPES_AUTORISES = new Set(["QE", "QG", "QOSD"]);
  * Questions d'un député (onglets « Questions écrites » et « Questions
  * orales »), paginées : notre base d'abord, l'API Tricoteuses en repli.
  * Paramètres : page, perPage, search, types (« QE » ou « QG,QOSD » ; tous
- * les types si absent).
+ * les types si absent) et, depuis notre base seulement, reponse (« avec » /
+ * « sans ») et ordre (« ancien » : la plus ancienne d'abord).
  */
 export async function GET(request: Request, { params }: { params: Promise<{ uid: string }> }) {
   const { uid } = await params;
@@ -21,13 +22,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ uid:
     .split(",")
     .map((type) => type.trim().toUpperCase())
     .filter((type) => TYPES_AUTORISES.has(type));
+  const reponse = ["avec", "sans"].includes(parametres.get("reponse") ?? "") ? parametres.get("reponse")! : "";
+  const ordre = parametres.get("ordre") === "ancien" ? "ancien" : "recent";
 
   try {
     const { getQuestionsActeurAN } = await import("@/data/mongo/questionsAN");
-    const resultat = await getQuestionsActeurAN(uid, { page, perPage, search, types });
+    const resultat = await getQuestionsActeurAN(uid, { page, perPage, search, types, reponse, ordre });
     return NextResponse.json(resultat, { headers: { "Cache-Control": "public, s-maxage=300" } });
   } catch (erreur) {
     console.warn("Questions du député : lecture en base impossible, repli sur l'API", uid, erreur);
+  }
+  // Ces réglages ne sont pas ceux de l'API : sans notre base, pas de liste
+  // plutôt qu'une liste présentée comme filtrée qui ne l'est pas.
+  if (reponse || ordre === "ancien") {
+    return NextResponse.json({ error: "Questions indisponibles" }, { status: 503 });
   }
 
   // Repli : l'API ne filtre que sur un type à la fois.

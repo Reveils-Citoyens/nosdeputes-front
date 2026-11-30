@@ -63,6 +63,10 @@ describe("liens vers le site de l'Assemblée nationale", () => {
     expect(formatsTexte("PRJLANR5L17B2841")[0]).toBe(`${AN}/dyn/opendata/PRJLANR5L17B2841.html`);
     expect(formatsTexte("ETDIANR5L17B2841")[0]).toBe(`${AN}/dyn/opendata/ETDIANR5L17B2841.pdf`);
     expect(formatsTexte("PIONANR5L17TAP0140")[0]).toBe(`${AN}/dyn/opendata/PIONANR5L17TAP0140.pdf`);
-    expect(formatsTexte("LETTANR5L17B3000")).toHaveLength(2);
+    // HTML et PDF, puis les mêmes pour le premier tome, sous ses deux formes.
+    expect(formatsTexte("LETTANR5L17B3000")).toHaveLength(6);
+    expect(formatsTexte("RAPPANR5L17B3054")[2]).toBe(`${AN}/dyn/opendata/RAPPANR5L17B3054-t1.html`);
+    expect(formatsTexte("RAPPANR5L17B1200", { pdf: true }).at(-2)).toBe(`${AN}/dyn/opendata/RAPPANR5L17B1200-tI.pdf`);
+    expect(formatsTexte("RINFANR5L17B3273", { pdf: true })[0]).toBe(`${AN}/dyn/opendata/RINFANR5L17B3273.pdf`);
   });
 });

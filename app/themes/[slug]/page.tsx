@@ -15,6 +15,7 @@ import { THEME_GROUPS, THEME_TO_GROUP } from "@/data/themeGroups";
 import { getDossiersByTheme } from "@/data/mongo/getDossiersByTheme";
 import { CComptesSection } from "@/components/ccomptes/CComptesSection";
 import DossierThemeList from "@/components/themes/DossierThemeList";
+import { ControleDuTheme } from "@/components/themes/ControleDuTheme";
 import { ThemeBanner } from "../themeIcons";
 import AlerteButton from "@/components/AlerteButton";
 import type { Metadata } from "next";
@@ -105,6 +106,8 @@ export default async function ThemeSlugPage({
       </Stack>
 
       <DossierThemeList initialItems={items} total={total} slug={slug} />
+
+      <ControleDuTheme themes={slug} />
 
       <CComptesSection themes={slug} />
     </Container>

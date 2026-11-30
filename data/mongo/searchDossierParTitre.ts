@@ -1,4 +1,6 @@
 import { getParlementDb } from "@/lib/mongodb";
+import { dossiersDeCommission } from "./commissionsDossiers";
+import { variantesRecherche } from "@/lib/synonymesRecherche";
 
 export type DossierSearchResult = {
   uid: string;
@@ -56,7 +58,19 @@ export function motsSignificatifs(query: string): string[] {
  * fin au devoir conjugal » sortait pour « fin de vie », « Réformer le
  * collège » pour « réforme des retraites ».
  */
-export function clauseRecherche(query: string) {
+/** Clause Atlas Search : un `compound` (forme libre, propre à Atlas). */
+type ClauseAtlas = { compound: { must?: unknown[]; should?: unknown[]; minimumShouldMatch?: number } };
+
+export function clauseRecherche(query: string): ClauseAtlas {
+  // Sigles (PLF, PLFSS, IA…) : la recherche telle quelle ou développée.
+  const variantes = variantesRecherche(query);
+  if (variantes.length > 1) {
+    return { compound: { should: variantes.map(clauseSimple), minimumShouldMatch: 1 } };
+  }
+  return clauseSimple(query);
+}
+
+function clauseSimple(query: string): ClauseAtlas {
   const mots = motsSignificatifs(query);
   if (mots.length <= 1) {
     return {
@@ -138,13 +152,17 @@ export async function searchDossierParTitre(
     legislature?: string;
     sort?: "relevance" | "date" | "agenda";
     codeProcedure?: string;
+    /** Plusieurs codes de procédure (famille de dossiers), si `codeProcedure` est absent. */
+    codesProcedure?: string[];
     badge?: string;
     theme?: string;
+    /** Commission permanente saisie au fond (uid d'organe). */
+    commission?: string;
   } = {}
 ): Promise<{ items: DossierSearchResult[]; total: number }> {
   if (!query.trim()) return { items: [], total: 0 };
 
-  const { limit = 10, skip = 0, legislature = "17", sort = "relevance", codeProcedure, badge, theme } = options;
+  const { limit = 10, skip = 0, legislature = "17", sort = "relevance", codeProcedure, codesProcedure, badge, theme, commission } = options;
 
   try {
   const db = await getParlementDb();
@@ -164,6 +182,10 @@ export async function searchDossierParTitre(
     // Aucun dossier pour ce thème → résultat vide garanti.
     if (themeUids.length === 0) return { items: [], total: 0 };
   }
+
+  // Filtre par commission saisie au fond.
+  const commissionUids = commission ? await dossiersDeCommission(commission) : null;
+  if (commissionUids && commissionUids.length === 0) return { items: [], total: 0 };
 
   const pipeline = [
     {
@@ -207,9 +229,14 @@ export async function searchDossierParTitre(
         legislature,
         dossierRef: null,
         chambre: { $ne: "SN" }, // les dossiers AN n'ont pas de champ chambre; seuls les dossiers SN l'ont
-        ...(codeProcedure ? { "procedureParlementaire.code": codeProcedure } : {}),
+        ...(codeProcedure
+          ? { "procedureParlementaire.code": codeProcedure }
+          : codesProcedure?.length
+            ? { "procedureParlementaire.code": { $in: codesProcedure } }
+            : {}),
         ...(badge ? { dossierBadge: badge } : {}),
         ...(themeUids ? { uid: { $in: themeUids } } : {}),
+        ...(commissionUids ? { $and: [{ uid: { $in: commissionUids } }] } : {}),
       },
     },
     {

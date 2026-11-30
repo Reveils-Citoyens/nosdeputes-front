@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getParlementDb } from "@/lib/mongodb";
 import type { DossierSearchResult } from "@/data/mongo/searchDossierParTitre";
+import { codesDeFamille } from "@/lib/famillesDossiers";
+import { dossiersDeCommission } from "@/data/mongo/commissionsDossiers";
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
@@ -9,8 +11,10 @@ export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
   const legislature = sp.get("legislature") ?? "17";
   const codeProcedure = sp.get("codeProcedure") ?? "";
+  const famille = sp.get("famille") ?? "";
   const badge = sp.get("badge") ?? "";
   const theme = sp.get("theme") ?? "";
+  const commission = sp.get("commission") ?? "";
   const sortParam = sp.get("sort");
   const sort = sortParam === "recent" || sortParam === "agenda" ? sortParam : "popular";
   const skip = Math.max(parseInt(sp.get("skip") ?? "0", 10) || 0, 0);
@@ -25,6 +29,7 @@ export async function GET(request: NextRequest) {
     chambre: { $ne: "SN" },
   };
   if (codeProcedure) matchFilter["procedureParlementaire.code"] = codeProcedure;
+  else if (codesDeFamille(famille)) matchFilter["procedureParlementaire.code"] = { $in: codesDeFamille(famille) };
   if (badge) matchFilter["dossierBadge"] = badge;
 
   if (theme) {
@@ -37,6 +42,12 @@ export async function GET(request: NextRequest) {
       .toArray();
     const uids = enrichis.map((d) => d.uid).filter(Boolean);
     matchFilter["uid"] = { $in: uids };
+  }
+
+  // Commission permanente saisie au fond (combinable avec le thème).
+  if (commission) {
+    const uids = await dossiersDeCommission(commission);
+    matchFilter["$and"] = [{ uid: { $in: uids } }];
   }
 
   const now = new Date();

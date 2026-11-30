@@ -18,6 +18,7 @@ import { usePathname } from "next/navigation";
 import { useFeedbackRouter as useRouter } from "@/components/navigation/PageNavigation";
 import type { ActeurSearchResult } from "@/data/mongo/searchActeurParNom";
 import type { DossierSearchResult } from "@/data/mongo/searchDossierParTitre";
+import { rechercheAssezLongue } from "@/lib/synonymesRecherche";
 
 function toSlug(prenom: string, nom: string): string {
   return `${prenom}-${nom}`
@@ -56,7 +57,6 @@ const fetchDossiers = debounce(
       .catch(() => cb([]))
 );
 
-const MIN_CHARS = 5;
 const emptyOptions = [] as const;
 
 /**
@@ -110,7 +110,7 @@ export default function NavSearchBar({ mobile = false }: { mobile?: boolean }) {
   }, [pathname, closeSearch]);
 
   React.useEffect(() => {
-    if (inputValue.length < MIN_CHARS) {
+    if (!rechercheAssezLongue(inputValue)) {
       setActeurOptions(value && isActeur(value) ? [value] : emptyOptions);
       setDossierOptions(
         value && !isActeur(value) ? [value] : emptyOptions
@@ -250,7 +250,7 @@ export default function NavSearchBar({ mobile = false }: { mobile?: boolean }) {
           loadingText="Recherche…"
           noOptionsText="Aucun résultat"
           openOnFocus={false}
-          open={inputValue.length >= MIN_CHARS}
+          open={rechercheAssezLongue(inputValue)}
           onChange={(_e, newValue) => {
             // A clicked Link has already started navigation. Keyboard option
             // selection still needs the programmatic route below.
@@ -276,7 +276,7 @@ export default function NavSearchBar({ mobile = false }: { mobile?: boolean }) {
               }}
             >
               {children}
-              {inputValue.trim().length >= MIN_CHARS && (
+              {rechercheAssezLongue(inputValue) && (
                 <Box
                   onMouseDown={(e) => e.preventDefault()}
                   sx={{ borderTop: "1px solid", borderColor: "grey.100" }}
@@ -308,7 +308,7 @@ export default function NavSearchBar({ mobile = false }: { mobile?: boolean }) {
               inputRef={inputRef}
               onBlur={handleBlur}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && inputValue.trim().length >= MIN_CHARS) {
+                if (e.key === "Enter" && rechercheAssezLongue(inputValue)) {
                   e.preventDefault();
                   router.push(`/recherche?q=${encodeURIComponent(inputValue.trim())}`);
                   closeSearch();
@@ -443,7 +443,7 @@ function MobileSearch({
       loadingText="Recherche…"
       noOptionsText="Aucun résultat"
       openOnFocus={false}
-      open={inputValue.length >= MIN_CHARS}
+      open={rechercheAssezLongue(inputValue)}
       onChange={(_e, newValue) => {
         setValue(newValue);
         setInputValue("");

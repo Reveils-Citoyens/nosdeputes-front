@@ -1,6 +1,6 @@
 import * as React from "react";
 import type { Metadata } from "next";
-import Container from "@mui/material/Container";
+import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { getActeurBySlug } from "@/data/getActeurBySlug";
 import { getJourneesActeur } from "@/data/mongo/getJourneesActeur";
@@ -27,7 +27,8 @@ export default async function Page({
   const journees = await getJourneesActeur(acteur.uid);
 
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
+    // Sans marge propre : le contenu s'aligne sur les onglets, comme les autres.
+    <Box sx={{ pb: 4 }}>
       <Typography variant="h5" component="h1" fontWeight="bold">
         Le détail, jour par jour
       </Typography>
@@ -44,6 +45,6 @@ export default async function Page({
       ) : (
         <JourneesClient slug={slug} journees={journees} />
       )}
-    </Container>
+    </Box>
   );
 }

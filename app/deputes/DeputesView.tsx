@@ -6,14 +6,14 @@ import AccordionSummary from "@mui/material/AccordionSummary";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import TextField from "@mui/material/TextField";
-import InputAdornment from "@mui/material/InputAdornment";
-import IconButton from "@mui/material/IconButton";
+import SearchInput from "@/components/SearchInput";
+import { BarreFiltres, SelectFiltre } from "@/components/filtres/FiltresListe";
 
-import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
-import SortOutlinedIcon from "@mui/icons-material/SortOutlined";
-import ClearIcon from "@mui/icons-material/Close";
+type Classement = "groupPolitique" | "alphabetique";
+const OPTIONS_CLASSEMENT: [Classement, string][] = [
+  ["groupPolitique", "Par groupe politique"],
+  ["alphabetique", "Par ordre alphabétique"],
+];
 
 import Link from "next/link";
 
@@ -150,6 +150,8 @@ function Deputes({
 
 interface DeputesViewProps extends DeputeFilterProps {
   numeroDepartement: string | null;
+  /** Groupe politique filtré (paramètre ?groupe=), ou null. */
+  groupeUid: string | null;
 }
 
 export default function DeputesView({
@@ -158,10 +160,9 @@ export default function DeputesView({
   uidPerNom,
   groups,
   numeroDepartement,
+  groupeUid,
 }: DeputesViewProps) {
-  const [grouping, setGrouping] = React.useState<
-    "groupPolitique" | "alphabetique"
-  >("groupPolitique");
+  const [grouping, setGrouping] = React.useState<Classement>("groupPolitique");
   const [search, setSearch] = React.useState("");
 
   const uidGroup = grouping === "groupPolitique" ? uidPerGroup : uidPerNom;
@@ -177,7 +178,8 @@ export default function DeputesView({
     ? (departements.find((d) => d.numeroDepartement === numeroDepartement)?.nomDepartement ?? null)
     : null;
 
-  const correspond = ({ nom, prenom, mandatPrincipal }: DeputeListItem) =>
+  const correspond = ({ nom, prenom, mandatPrincipal, groupeParlementaireUid }: DeputeListItem) =>
+    (groupeUid === null || groupeParlementaireUid === groupeUid) &&
     (!search ||
       normalizeForSearch(`${nom} ${prenom} ${mandatPrincipal?.departement ?? ""}`).includes(
         normalizeForSearch(search)
@@ -194,6 +196,7 @@ export default function DeputesView({
     if (!mandatPrincipal || mandatPrincipal.dateFin !== null) return false;
 
     if (!groupeParlementaireUid) return false;
+    if (groupeUid !== null && groupeParlementaireUid !== groupeUid) return false;
 
     if (
       search &&
@@ -215,73 +218,39 @@ export default function DeputesView({
   }).length;
 
 
-  const filterIsActive = !!search || numeroDepartement !== null;
+  const filterIsActive = !!search || numeroDepartement !== null || groupeUid !== null;
   return (
     <Stack direction="column">
       <Typography variant="h3" component="h1" fontWeight="bold">
         {visibleDeputes} Députés
       </Typography>
-      {membresGouvernement.length > 0 ? (
+      {/* Sans groupe : sans objet quand la liste est filtrée par groupe. */}
+      {membresGouvernement.length > 0 && groupeUid === null ? (
         <Typography fontWeight="light">
           plus {membresGouvernement.length} membres du Gouvernement, mandat de député suspendu
         </Typography>
       ) : null}
-      <Stack direction="row" spacing={2} sx={{ my: 2 }}>
-        <TextField
-          fullWidth
-          size="small"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Rechercher un député…"
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchOutlinedIcon sx={{ color: "grey.500", fontSize: 20 }} />
-              </InputAdornment>
-            ),
-            endAdornment: search ? (
-              <InputAdornment position="end">
-                <IconButton
-                  size="small"
-                  aria-label="Effacer la recherche"
-                  onClick={() => setSearch("")}
-                  edge="end"
-                >
-                  <ClearIcon sx={{ fontSize: 18 }} />
-                </IconButton>
-              </InputAdornment>
-            ) : null,
-            sx: {
-              borderRadius: "30px",
-              bgcolor: "white",
-              px: 1,
-              "& fieldset": {
-                borderColor: "grey.200",
-              },
-              "&:hover fieldset": {
-                borderColor: "grey.300 !important",
-              },
-              "&.Mui-focused fieldset": {
-                borderColor: "grey.700 !important",
-                borderWidth: "1px !important",
-              },
-            },
-          }}
-        />
-        <Button
-          startIcon={<SortOutlinedIcon />}
-          sx={{ flexShrink: 0 }}
-          onClick={() => {
-            setGrouping((p) =>
-              p === "groupPolitique" ? "alphabetique" : "groupPolitique"
-            );
-          }}
+      {/* Même barre que les listes de la fiche député (components/filtres). */}
+      <Box sx={{ my: 2 }}>
+        <BarreFiltres
+          recherche={
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Rechercher un député"
+              ariaLabel="Rechercher un député"
+            />
+          }
         >
-          {grouping === "groupPolitique"
-            ? "Par groupe parlementaire"
-            : "Par ordre alphabetique"}
-        </Button>
-      </Stack>
+          <SelectFiltre
+            valeur={grouping}
+            onChange={setGrouping}
+            options={OPTIONS_CLASSEMENT}
+            ariaLabel="Classement"
+            valeurParDefaut="groupPolitique"
+          />
+        </BarreFiltres>
+      </Box>
       {Object.keys(uidGroup).filter((key) => key !== "")
         // Par groupe : du plus nombreux au moins nombreux ; par ordre
         // alphabétique : de A à Z.
@@ -298,9 +267,13 @@ export default function DeputesView({
 
           return (
             <Accordion
-              key={key}
+              // Un seul groupe affiché (filtre de groupe) : ouvert d'emblée. La
+              // clé change avec le filtre, pour que l'accordéon déjà affiché
+              // s'ouvre aussi quand on choisit le groupe dans le menu.
+              key={`${key}-${groupeUid ?? ""}`}
               disableGutters
               elevation={0}
+              defaultExpanded={groupeUid !== null && grouping === "groupPolitique"}
               slotProps={{ transition: { unmountOnExit: true } }}
             >
               <AccordionHeader

@@ -7,6 +7,7 @@ import { TYPES_DE_DOSSIERS } from "../const";
 import { THEMES, isThemeSlug } from "@/data/themes";
 import { THEME_ICONS } from "@/app/themes/themeIcons";
 import { useQueryState } from "nuqs";
+import type { CommissionPermanente } from "@/data/mongo/commissionsDossiers";
 
 const BADGE_OPTIONS: { code: string; label: string }[] = [
   { code: "actif", label: "🔥 Actif" },
@@ -20,11 +21,12 @@ const BADGE_OPTIONS: { code: string; label: string }[] = [
   { code: "caduc", label: "Caduc" },
 ];
 
-export const Filter = () => {
+export const Filter = ({ commissions = [] }: { commissions?: CommissionPermanente[] }) => {
   const [codeProcedure, setCodeProcedure] = useQueryState("codeProcedure");
   const [badge, setBadge] = useQueryState("badge");
   const [theme, setTheme] = useQueryState("theme");
   const [sort, setSort] = useQueryState("sort");
+  const [commission, setCommission] = useQueryState("commission");
 
   return (
     <>
@@ -88,6 +90,23 @@ export const Filter = () => {
             </MenuItem>
           );
         })}
+      </TextField>
+
+      {/* Commission permanente saisie au fond : celle qui examine le texte. */}
+      <TextField
+        select
+        size="small"
+        label="Commission"
+        value={commissions.some((c) => c.uid === commission) ? commission : ""}
+        onChange={(e) => setCommission(e.target.value || null)}
+        variant="outlined"
+      >
+        <MenuItem value="">Toutes les commissions</MenuItem>
+        {commissions.map((c) => (
+          <MenuItem key={c.uid} value={c.uid}>
+            {c.libelle}
+          </MenuItem>
+        ))}
       </TextField>
 
       <TextField

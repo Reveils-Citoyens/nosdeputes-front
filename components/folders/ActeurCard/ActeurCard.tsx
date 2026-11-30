@@ -59,6 +59,8 @@ export function ActeurCardWithData<RootComponent extends React.ElementType>(
   // Mandat AN achevé : signal canonique = `actif: false` sur l'acteur.
   const mandatAcheve = acteur.chambre === "AN" && acteur.actif === false;
   const auGouvernement = acteur.auGouvernement === true;
+  // Sénateur (rapporteur au Sénat, membre d'une CMP) : pas de fiche sur le site.
+  const senateur = acteur.chambre === "SN";
   return (
     <Box
       sx={[
@@ -118,6 +120,22 @@ export function ActeurCardWithData<RootComponent extends React.ElementType>(
             {mandatAcheve && (
               <Chip
                 label="Mandat achevé"
+                size="small"
+                sx={{
+                  bgcolor: "grey.200",
+                  color: "grey.800",
+                  fontWeight: 600,
+                  fontSize: "0.6rem",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.05em",
+                  height: 16,
+                  "& .MuiChip-label": { px: 0.7 },
+                }}
+              />
+            )}
+            {senateur && (
+              <Chip
+                label={acteur.civ === "Mme" ? "Sénatrice" : "Sénateur"}
                 size="small"
                 sx={{
                   bgcolor: "grey.200",

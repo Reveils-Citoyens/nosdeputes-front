@@ -39,10 +39,10 @@ export type VarianteActivite = "hemicycle" | "commission";
 const PRESENT = "black";
 const EXCUSE = "#A4A4A7";
 const INCONNU = "#E4E4E7";
-// Gris foncé : une présence établie, mais par le vote seul. Assez proche du
-// noir pour se lire comme une présence, assez distinct pour ne pas se confondre
-// avec une prise de parole.
-const VOTE = "#52525B";
+// Gris moyen : une présence établie, mais par le vote seul. Assez soutenu pour
+// se lire comme une présence ; assez clair pour se distinguer nettement du
+// noir de la prise de parole (#52525B, plus foncé, s'y confondait).
+const VOTE = "#71717A";
 
 /** Trait des hachures « hors mandat » : discret, sous les barres. */
 export const HACHURE = "#D4D4D8";

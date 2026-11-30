@@ -90,9 +90,11 @@ Un parti politique est une organisation extérieure au Parlement, créée pour r
 
 Un parti politique est donc une organisation politique nationale, tandis qu’un groupe politique est sa représentation institutionnelle au Parlement.`,
         },
+        // CNPE est le code des commissions d'enquête dans les données de
+        // l'Assemblée (et non le Conseil national de la protection de l'enfance).
         CNPE: {
-            translation: "Conseil National de la Protection de l'Enfance",
-            dialog: `Le Conseil National de la Protection de l'Enfance est l'organisme consultatif chargé d’appuyer les politiques publiques de protection de l’enfance, de porter des avis et de réunir des acteurs concernés.`,
+            translation: "Commissions d'enquête",
+            dialog: `Une commission d'enquête est créée par l'Assemblée pour enquêter sur des faits précis ou sur la gestion d'un service public, pendant six mois au plus. Elle peut convoquer toute personne, qui est tenue de venir et de déposer sous serment, et ses rapporteurs disposent de pouvoirs de contrôle sur pièces et sur place. Ses travaux se concluent par un rapport, rendu public sauf décision contraire de l'Assemblée.`,
         },
         API: {
             translation: "Autorités Publiques Indépendantes",
@@ -177,6 +179,10 @@ Si elle aboutit, le texte de compromis est soumis aux deux chambres ; sinon, l'A
             translation: "Bureau de l'Assemblée nationale",
             dialog: `Le Bureau est l'organe de direction de l'Assemblée nationale. Composé du président, des vice-présidents, des questeurs et des secrétaires, il détermine l'organisation et le fonctionnement de l'Assemblée et dispose de tous pouvoirs pour en régler les délibérations.`,
         },
+        CONFPT: {
+            translation: "Conférence des présidents",
+            dialog: `La Conférence des présidents fixe l'ordre du jour de l'Assemblée nationale, sous réserve des semaines réservées au Gouvernement. Elle réunit le président de l'Assemblée, les vice-présidents, les présidents des commissions permanentes, le rapporteur général du budget, le président de la commission des affaires européennes et les présidents des groupes politiques. C'est aussi elle qui décide des scrutins publics solennels.`,
+        },
     },
 
     commissions: {
@@ -234,7 +240,7 @@ Cette information aide à comprendre la diversité des origines socioprofessionn
         nb_questions_orale: { translation: `Questions orales sans débat`, methode: "questions-orales" },
         participation_votes_solennels: { translation: `Participation aux scrutins solennels`, methode: "votes-solennels" },
         dissidence_votes: { translation: `Votes contre la ligne de son groupe`, methode: "dissidence" },
-        proximite_groupes: { translation: `Avec qui vote-t-il ?`, methode: "proximite" },
+        proximite_groupes: { translation: `Proximité de vote avec les groupes`, methode: "proximite" },
         interventions_presidence: {
             translation: `Interventions en présidant les débats`,
             tooltip: `Pourquoi ces interventions sont comptées à part`,

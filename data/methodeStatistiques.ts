@@ -387,13 +387,14 @@ export const INDICATEURS: Section[] = [
         titre: "Les cinq tranches",
         paragraphes: [
           "Les députés sont répartis en cinq tranches de taille égale, de la moins active à la plus active ; chaque tranche réunit 20 % des députés. Les seuils qui séparent les tranches sont les valeurs atteintes par 20 %, 40 %, 60 % et 80 % des députés. La barre noire est celle de la tranche du député.",
+          "Sur la fiche, chaque tranche est désignée ainsi : « Sous la moyenne » pour la deuxième (entre 20 % et 40 % des députés), « Dans la moyenne » pour la troisième (entre 40 % et 60 %), « Au-dessus de la moyenne » pour la quatrième (entre 60 % et 80 %).",
         ],
         liste: [
-          "Parmi les 20 % les moins actifs",
-          "Entre 20 et 40 %",
-          "Dans la moyenne (40 à 60 %)",
-          "Entre 60 et 80 %",
-          "Parmi les 20 % les plus actifs",
+          "20 % les moins actifs",
+          "Sous la moyenne",
+          "Dans la moyenne",
+          "Au-dessus de la moyenne",
+          "20 % les plus actifs",
         ],
       },
       {

@@ -8,7 +8,15 @@ export type MissionReunion = {
   lieu: string | null;
   /** uid du compte rendu (verbatim) s'il existe, pour lier la transcription. */
   compteRenduRefUid: string | null;
+  /**
+   * Réunion ouverte à la presse (`ouverturePresse`). Une réunion fermée (huis
+   * clos) n'est ni filmée ni suivie d'un compte rendu public : son contenu
+   * n'est connu que par le rapport final. `null` si l'Assemblée ne le dit pas.
+   */
+  ouvertePresse: boolean | null;
 };
+
+const booleen = (v: unknown): boolean | null => (v === "true" || v === true ? true : v === "false" || v === false ? false : null);
 
 // Types d'organes correspondant aux missions d'information et commissions d'enquête.
 const MISSION_CODE_TYPES = ["MISINFO", "MISINFOCOM", "MISINFOPRE", "CNPE"];
@@ -53,6 +61,7 @@ export const getReunionsByOrgane = cache(
               ODJ: 1,
               "lieu.libelleLong": 1,
               compteRenduRef: 1,
+              ouverturePresse: 1,
             },
             sort: { timeStampDebut: -1 },
             limit: 300,
@@ -72,6 +81,7 @@ export const getReunionsByOrgane = cache(
         odj: extractOdj(r.ODJ),
         lieu: r.lieu?.libelleLong ?? null,
         compteRenduRefUid: extractCompteRenduUid(r.compteRenduRef),
+        ouvertePresse: booleen(r.ouverturePresse),
       }));
     } catch (error) {
       console.error("[getReunionsByOrgane] erreur:", error);

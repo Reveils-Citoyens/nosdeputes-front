@@ -24,6 +24,9 @@ export type QuestionsActeur = PaginatedResponse<QuestionActeur> & { parType?: Re
 
 const LEGISLATURE = "17";
 
+/** Une question a reçu une réponse quand son texte de réponse est publié. */
+const aUneReponse = (q: Question) => !!q.texteReponse?.trim();
+
 export async function getQuestionsActeurAN(
   acteurUid: string,
   {
@@ -31,12 +34,18 @@ export async function getQuestionsActeurAN(
     perPage = 10,
     search = "",
     types,
+    reponse = "",
+    ordre = "recent",
   }: {
     page?: number;
     perPage?: number;
     search?: string;
     /** QE, QG, QOSD : tous les types si absent. */
     types?: string[];
+    /** « avec » : questions ayant reçu une réponse ; « sans » : les autres. */
+    reponse?: string;
+    /** « ancien » : de la plus ancienne à la plus récente. */
+    ordre?: string;
   }
 ): Promise<QuestionsActeur> {
   const db = await getParlementDb();
@@ -68,6 +77,10 @@ export async function getQuestionsActeurAN(
         [q.titre, q.rubrique, q.texteQuestion].some((champ) => normaliserTexte(champ).includes(recherche))
     );
   }
+
+  if (reponse === "avec") questions = questions.filter(aUneReponse);
+  if (reponse === "sans") questions = questions.filter((q) => !aUneReponse(q));
+  if (ordre === "ancien") questions.reverse();
 
   const total = questions.length;
   const parType: Record<string, number> = {};

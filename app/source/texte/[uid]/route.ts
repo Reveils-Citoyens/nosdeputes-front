@@ -42,19 +42,21 @@ async function dossierDuDocument(uid: string): Promise<string | null> {
   }
 }
 
-export async function GET(_request: Request, { params }: { params: Promise<{ uid: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ uid: string }> }) {
   const { uid } = await params;
   if (!UID_TEXTE.test(uid)) return new Response("Identifiant de document invalide", { status: 400 });
 
-  const enCache = cache.get(uid);
+  const pdf = new URL(request.url).searchParams.get("format") === "pdf";
+  const cle = pdf ? `${uid}.pdf` : uid;
+  const enCache = cache.get(cle);
   if (enCache && enCache.expire > Date.now()) return rediriger(enCache.url, 86400);
 
-  const candidats = formatsTexte(uid);
+  const candidats = formatsTexte(uid, { pdf });
   let incertain = false;
   for (const url of candidats) {
     const ok = await existe(url);
     if (ok) {
-      cache.set(uid, { url, expire: Date.now() + UN_JOUR });
+      cache.set(cle, { url, expire: Date.now() + UN_JOUR });
       return rediriger(url, 86400);
     }
     if (ok === null) incertain = true;

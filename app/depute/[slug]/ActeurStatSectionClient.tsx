@@ -5,26 +5,33 @@ import type {
   MetriqueActeur,
   PeriodeStatistique,
 } from "@/data/mongo/getStatistiquesMetriques";
-import Select from "@mui/material/Select";
 import {
   Box,
   Card,
   CardContent,
   Chip,
   IconButton,
-  MenuItem,
   Stack,
   Tooltip,
   Typography,
 } from "@mui/material";
 import InfoDialogIcon from "@/components/InfoDialog/InfoDialogIcon";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { infoDialogContents } from "@/components/contents";
 import Link from "next/link";
 import { LIBELLES_TRANCHES } from "@/data/methodeStatistiques";
 import { dateLongue } from "@/lib/periodesMandat";
 import { classerProximites, formaterTaux, MESURE_PROXIMITE } from "@/lib/proximite";
 import { useParams } from "next/navigation";
+import { SelectFiltre } from "@/components/filtres/FiltresListe";
+
+/** Périodes du sélecteur des statistiques. */
+const OPTIONS_PERIODE: [PeriodeStatistique, string][] = [
+  ["LEGISLATURE", "Toute la législature"],
+  ["LAST_YEAR", "12 derniers mois"],
+  ["LAST_SIX_MONTHS", "6 derniers mois"],
+];
 
 const DEPUTE_STATS_METRICS = [
   "interventions",
@@ -110,7 +117,65 @@ function useLibelleSurPlusieursLignes() {
   return { ref, surPlusieursLignes };
 }
 
+/**
+ * Onglet de la fiche où se trouve le détail d'un indicateur. La présence en
+ * commission mène au détail jour par jour (réunions et émargements) : Travaux
+ * ne la montre pas.
+ */
+const ONGLET_PAR_MESURE: Record<string, string> = {
+  interventions: "travaux",
+  "documents-publies": "travaux",
+  "presence-commission": "activite",
+  amendements: "amendements",
+  "questions-ecrites": "questions-ecrites",
+  "questions-orales": "questions-orales",
+  "participation-votes-solennels": "votes",
+};
+
+/**
+ * Libellé d'une carte. Avec un lien, il mène à l'onglet du détail et porte
+ * un chevron ; la hauteur de ligne est fixée pour que le chevron ne
+ * l'agrandisse pas et que les cartes restent alignées.
+ */
+function LibelleCarte({
+  libelleRef,
+  href,
+  children,
+}: {
+  libelleRef: React.RefObject<HTMLSpanElement | null>;
+  href?: string | null;
+  children: React.ReactNode;
+}) {
+  if (!href) {
+    return (
+      <Typography ref={libelleRef} variant="caption" sx={{ textAlign: "right", lineHeight: "1rem" }}>
+        {children}
+      </Typography>
+    );
+  }
+  return (
+    <Link
+      href={href}
+      style={{ color: "inherit", textDecoration: "none", textAlign: "right", display: "block", lineHeight: "1rem" }}
+    >
+      <Typography
+        ref={libelleRef}
+        variant="caption"
+        sx={{
+          display: "block",
+          lineHeight: "1rem",
+          "&:hover": { textDecoration: "underline", textUnderlineOffset: 2 },
+        }}
+      >
+        {children}
+        <ChevronRightIcon sx={{ fontSize: "0.9rem", lineHeight: 1, verticalAlign: "middle", mt: "-2px", ml: 0.25 }} />
+      </Typography>
+    </Link>
+  );
+}
+
 const MetriqueCard = (props: CarteMetrique) => {
+  const { slug } = useParams<{ slug: string }>();
   const quantiles = [props.q20, props.q40, props.q60, props.q80, props.q100];
   const libelle = useLibelleSurPlusieursLignes();
 
@@ -185,12 +250,15 @@ const MetriqueCard = (props: CarteMetrique) => {
             {formaterValeur(valeur, props.unite)}
           </Typography>
         </Stack>
+        {/* Deux lignes réservées au titre, qu'il en occupe une ou deux : les
+            graphiques des cartes d'une même rangée commencent à la même hauteur. */}
+        <Box sx={{ minHeight: 36, mb: 1.5 }}>
         <Stack
           direction="row"
           spacing={1}
           alignItems="center"
           justifyContent="flex-end"
-          sx={{ mb: 1.5, pt: libelle.surPlusieursLignes ? 0.5 : 0 }}
+          sx={{ pt: libelle.surPlusieursLignes ? 0.5 : 0 }}
         >
           <Box sx={{ display: "flex", flexShrink: 0 }}>
             <InfoDialogIcon
@@ -198,15 +266,15 @@ const MetriqueCard = (props: CarteMetrique) => {
               item={baselineTypeToInfo[props.mesure]}
             />
           </Box>
-          <Typography
-            ref={libelle.ref}
-            variant="caption"
-            sx={{ textAlign: "right", lineHeight: "1rem" }}
+          <LibelleCarte
+            libelleRef={libelle.ref}
+            href={ONGLET_PAR_MESURE[props.mesure] ? `/depute/${slug}/${ONGLET_PAR_MESURE[props.mesure]}` : null}
           >
             {infoDialogContents.depute[baselineTypeToInfo[props.mesure]]
               ?.translation ?? props.mesure}
-          </Typography>
+          </LibelleCarte>
         </Stack>
+        </Box>
         <Box
           sx={{
             width: "100%",
@@ -386,20 +454,29 @@ const DissidenceCard = ({
             {formaterValeur(valeur, "pourcentage", 1)}
           </Typography>
         </Stack>
+        {/* Deux lignes réservées au titre, qu'il en occupe une ou deux : les
+            graphiques des cartes d'une même rangée commencent à la même hauteur. */}
+        <Box sx={{ minHeight: 36, mb: 1.5 }}>
         <Stack
           direction="row"
           spacing={1}
           alignItems="center"
           justifyContent="flex-end"
-          sx={{ mb: 1.5, pt: libelle.surPlusieursLignes ? 0.5 : 0 }}
+          sx={{ pt: libelle.surPlusieursLignes ? 0.5 : 0 }}
         >
           <Box sx={{ display: "flex", flexShrink: 0 }}>
             <InfoDialogIcon category="depute" item="dissidence_votes" />
           </Box>
-          <Typography ref={libelle.ref} variant="caption" sx={{ textAlign: "right", lineHeight: "1rem" }}>
+          {/* Avec des votes contre son groupe, le libellé mène à ces votes
+              (onglet Votes, filtre « Contre son groupe »). */}
+          <LibelleCarte
+            libelleRef={libelle.ref}
+            href={dissidence?.votesDissidents ? `/depute/${slug}/votes?dissidence=1#liste-votes` : null}
+          >
             {infoDialogContents.depute.dissidence_votes?.translation}
-          </Typography>
+          </LibelleCarte>
         </Stack>
+        </Box>
         {/* Même hauteur que les barres des autres cartes, pour aligner la grille. */}
         <Box sx={{ height: 48, mb: 0.5, display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
           <Box sx={{ position: "relative", height: 12, borderRadius: 1, bgcolor: "#E4E4E7" }}>
@@ -488,9 +565,10 @@ export function ActeurStatSectionClient({
 }) {
   // Député arrivé en cours d'année, non classé sur 12 mois : les 6 derniers
   // mois d'abord, où il a le plus de chances d'être comparé.
-  const [periode, setPeriode] = React.useState<PeriodeStatistique>(() =>
-    metriques.some((m) => m.periode === "LAST_YEAR" && m.nonClasse) ? "LAST_SIX_MONTHS" : "LAST_YEAR"
-  );
+  const periodeParDefaut: PeriodeStatistique = metriques.some((m) => m.periode === "LAST_YEAR" && m.nonClasse)
+    ? "LAST_SIX_MONTHS"
+    : "LAST_YEAR";
+  const [periode, setPeriode] = React.useState<PeriodeStatistique>(periodeParDefaut);
 
   const metriquesValues = React.useMemo(() => {
     const rep: Record<PeriodeStatistique, Record<string, MetriqueActeur>> = {
@@ -564,47 +642,18 @@ export function ActeurStatSectionClient({
             </Stack>
           ) : null}
         </Stack>
-        <Select
-          value={periode}
-          onChange={(event) =>
-            setPeriode(event.target.value as PeriodeStatistique)
-          }
-          disableUnderline
-          variant="standard"
-          sx={{
-            minWidth: 180,
-            backgroundColor: "white",
-            borderRadius: "50px",
-            fontSize: "0.9rem",
-            color: "#666",
-            "& .MuiOutlinedInput-notchedOutline": {
-              borderColor: "#e0e0e0",
-            },
-            "&:hover .MuiOutlinedInput-notchedOutline": {
-              borderColor: "#ccc",
-            },
-            "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-              borderColor: "#aaa",
-              borderWidth: "1px",
-            },
-            "& .MuiSelect-select": {
-              py: 1,
-              px: 2,
-              backgroundColor: "transparent !important",
-            },
-            "& .MuiSvgIcon-root": {
-              right: "12px",
-              color: "#888",
-            },
-          }}
-        >
-          <MenuItem value="LEGISLATURE">Toute la législature</MenuItem>
-          <MenuItem value="LAST_YEAR">12 derniers mois</MenuItem>
-          <MenuItem value="LAST_SIX_MONTHS">6 derniers mois</MenuItem>
-        </Select>
+        <SelectFiltre
+          valeur={periode}
+          onChange={setPeriode}
+          options={OPTIONS_PERIODE}
+          ariaLabel="Période"
+          valeurParDefaut={periodeParDefaut}
+        />
       </Box>
 
-      <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: -2 }}>
+      {/* Remonté contre le titre : la rangée du titre fait la hauteur du menu
+          de période (40 px), le titre y est centré. */}
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: -3 }}>
         {dateCalcul
           ? `Calculé le ${new Date(dateCalcul).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" })} à partir des données de l’Assemblée nationale · `
           : "Calculé chaque nuit à partir des données de l’Assemblée nationale · "}
@@ -642,6 +691,7 @@ export function ActeurStatSectionClient({
  * dont le mandat court encore et dure plus longtemps, n'aurait pas de sens.
  */
 const CarteMandat = ({ mesure, metrique }: { mesure: string; metrique?: MetriqueActeur }) => {
+  const { slug } = useParams<{ slug: string }>();
   const libelle = useLibelleSurPlusieursLignes();
   const info = baselineTypeToInfo[mesure];
   const pourcentage = metrique?.unite === "pourcentage";
@@ -692,6 +742,9 @@ const CarteMandat = ({ mesure, metrique }: { mesure: string; metrique?: Metrique
             {formaterValeur(valeur, metrique?.unite ?? "", mesure === MESURE_DISSIDENCE ? 1 : 0)}
           </Typography>
         </Stack>
+        {/* Deux lignes réservées au titre, qu'il en occupe une ou deux : les
+            graphiques des cartes d'une même rangée commencent à la même hauteur. */}
+        <Box sx={{ minHeight: 36 }}>
         <Stack
           direction="row"
           spacing={1}
@@ -702,10 +755,14 @@ const CarteMandat = ({ mesure, metrique }: { mesure: string; metrique?: Metrique
           <Box sx={{ display: "flex", flexShrink: 0 }}>
             <InfoDialogIcon category="depute" item={info} />
           </Box>
-          <Typography ref={libelle.ref} variant="caption" sx={{ textAlign: "right", lineHeight: "1rem" }}>
+          <LibelleCarte
+            libelleRef={libelle.ref}
+            href={ONGLET_PAR_MESURE[mesure] ? `/depute/${slug}/${ONGLET_PAR_MESURE[mesure]}` : null}
+          >
             {infoDialogContents.depute[info]?.translation ?? mesure}
-          </Typography>
+          </LibelleCarte>
         </Stack>
+        </Box>
         {precision ? (
           <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1, textAlign: "right" }}>
             {precision}

@@ -17,6 +17,7 @@ import {
 import { getDossiersByThemeGroup } from "@/data/mongo/getDossiersByThemeGroup";
 import { CComptesSection } from "@/components/ccomptes/CComptesSection";
 import DossierThemeList from "@/components/themes/DossierThemeList";
+import { ControleDuTheme } from "@/components/themes/ControleDuTheme";
 import { ThemeGroupIcon, ThemeIcon } from "../../themeIcons";
 import type { Metadata } from "next";
 
@@ -153,6 +154,8 @@ export default async function ThemeGroupPage({
 
       {/* Liste dossiers */}
       <DossierThemeList initialItems={items} total={total} groupId={id} />
+
+      <ControleDuTheme themes={group.themes} />
 
       <CComptesSection themes={group.themes} />
     </Container>

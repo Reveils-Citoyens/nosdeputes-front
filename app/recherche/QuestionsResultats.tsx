@@ -5,6 +5,7 @@ import { Box, Chip, Stack } from "@mui/material";
 import { QuestionAnswer as QuestionIcon } from "@mui/icons-material";
 import type { FamilleQuestions, QuestionSearchResult } from "@/data/mongo/searchQuestion";
 import SearchQuestionCard from "./SearchQuestionCard";
+import { useVideosQuestions } from "@/components/useVideosQuestions";
 import QuestionsLoadMore from "./QuestionsLoadMore";
 import SectionShell, { EmptyRow } from "./SectionShell";
 
@@ -110,6 +111,8 @@ export default function QuestionsResultats({
   );
 
   const { items, total } = resultats;
+  // Vidéos des questions orales affichées, lues après la liste.
+  const videoDe = useVideosQuestions(items.map((q) => q.uid));
   return (
     <SectionShell icon={QuestionIcon} title="Questions" count={total || undefined} action={filtres}>
       <Box
@@ -132,7 +135,7 @@ export default function QuestionsResultats({
           <>
             <Stack spacing={0}>
               {items.map((q) => (
-                <SearchQuestionCard key={q.uid} question={q} />
+                <SearchQuestionCard key={q.uid} question={q} video={videoDe(q.uid)} />
               ))}
             </Stack>
             <QuestionsLoadMore

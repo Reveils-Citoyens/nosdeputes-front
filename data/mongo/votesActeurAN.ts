@@ -2,6 +2,7 @@ import { getParlementDb } from "@/lib/mongodb";
 import type { PaginatedResponse } from "@/data/pagination";
 import { liste, valeur } from "./conversionAN";
 import { normaliserTexte } from "./rechercheTexte";
+import { ligneDuGroupe, type PositionExprimee } from "@/lib/ligneGroupe";
 
 /**
  * Votes d'un député (onglet « Votes » de sa page), lus dans notre base
@@ -9,7 +10,8 @@ import { normaliserTexte } from "./rechercheTexte";
  * Tricoteuses. Serveur uniquement.
  *
  * Même liste et même ordre que l'API (`/votes?acteurRefUid=…`, date
- * décroissante) ; filtres par position et par type de scrutin (« solennels »).
+ * décroissante) ; filtres par position, par type de scrutin (« solennels ») et
+ * par dissidence (votes contre la ligne de son groupe).
  * La recherche porte sur l'objet du scrutin et le titre de son dossier, sans
  * tenir compte des accents, ainsi que sur son numéro.
  */
@@ -26,6 +28,14 @@ const CHEMIN = "ventilationVotes.organe.groupes.groupe.vote.decompteNominatif";
 type VoteLeger = {
   scrutinUid: string;
   position: Position;
+  /** Ligne du groupe sous lequel il a voté ; `null` si partagé ou non-inscrit. */
+  ligneGroupe: PositionExprimee | null;
+  /** Vote exprimé contraire à cette ligne (s'abstenir quand le groupe vote pour en est un). */
+  dissident: boolean;
+  /** Vote confié à un collègue. */
+  delegation: boolean;
+  /** Ligne de chaque groupe qui en avait une sur ce scrutin, par sigle (non-inscrits exclus). */
+  lignes: Record<string, PositionExprimee>;
   numero: number;
   dateScrutin: string | null;
   codeTypeVote: string | null;
@@ -43,6 +53,8 @@ export type VoteActeur = {
   scrutinRefUid: string;
   codeTypeVote: string | null;
   dateVote: string | null;
+  ligneGroupe: PositionExprimee | null;
+  dissident: boolean;
   scrutinRef: {
     uid: string;
     numero: string | null;
@@ -73,18 +85,64 @@ const DUREE_MEMOIRE_MS = 10 * 60 * 1000;
 const ACTEURS_EN_MEMOIRE = 20;
 const memoire = new Map<string, { liste: Promise<VoteLeger[]>; expire: number }>();
 
+/** Identifiants des votants d'une rubrique : `votant` est un objet seul ou une liste. */
+const refsVotants = (chemin: string) => ({
+  $let: {
+    vars: { v: chemin },
+    in: {
+      $cond: [
+        { $isArray: "$$v" },
+        { $map: { input: "$$v", as: "x", in: "$$x.acteurRef" } },
+        { $cond: [{ $eq: [{ $type: "$$v" }, "object"] }, ["$$v.acteurRef"], []] },
+      ],
+    },
+  },
+});
+const GROUPES = "$ventilationVotes.organe.groupes.groupe";
+
+/** Votants d'une rubrique, toujours en liste. */
+const votants = (chemin: string) => ({
+  $let: {
+    vars: { v: chemin },
+    in: {
+      $cond: [{ $isArray: "$$v" }, "$$v", { $cond: [{ $eq: [{ $type: "$$v" }, "object"] }, ["$$v"], []] }],
+    },
+  },
+});
+
+/**
+ * Sigle de chaque groupe politique, par organe. Les « non inscrits » (NI)
+ * n'y figurent pas : ils n'ont pas de ligne, s'en écarter n'est pas une
+ * dissidence, et voter comme eux ne veut rien dire.
+ */
+async function siglesDesGroupes(): Promise<Map<string, string>> {
+  const db = await getParlementDb();
+  const organes = await db
+    .collection("organes")
+    .find({ codeType: "GP" }, { projection: { _id: 0, uid: 1, libelleAbrev: 1 } })
+    .toArray();
+  return new Map(
+    organes
+      .filter((o) => typeof o.libelleAbrev === "string" && o.libelleAbrev !== "NI")
+      .map((o) => [o.uid as string, o.libelleAbrev as string])
+  );
+}
+
 async function chargerListe(acteurUid: string): Promise<VoteLeger[]> {
   const db = await getParlementDb();
-  // Une requête par position : la position se déduit de la rubrique trouvée,
-  // sans relire le décompte nominatif (volumineux) de chaque scrutin.
+  const sigles = await siglesDesGroupes();
+  // Une requête par position : la position se déduit de la rubrique trouvée.
+  // Du décompte nominatif (volumineux), seuls reviennent, pour chaque groupe,
+  // le nombre de ses votants par position (de quoi établir sa ligne) et la
+  // ligne du député s'il en fait partie (son groupe, sa délégation).
   const parPosition = await Promise.all(
     (Object.entries(POSITIONS) as [keyof typeof POSITIONS, Position][]).map(async ([rubrique, position]) => {
       const scrutins = await db
         .collection("scrutins")
-        .find(
-          { [`${CHEMIN}.${rubrique}.votant.acteurRef`]: acteurUid },
+        .aggregate([
+          { $match: { [`${CHEMIN}.${rubrique}.votant.acteurRef`]: acteurUid } },
           {
-            projection: {
+            $project: {
               _id: 0,
               uid: 1,
               numero: 1,
@@ -92,20 +150,61 @@ async function chargerListe(acteurUid: string): Promise<VoteLeger[]> {
               titre: 1,
               "typeVote.codeTypeVote": 1,
               "objet.dossierLegislatif.libelle": 1,
+              groupes: {
+                $map: {
+                  input: { $cond: [{ $isArray: GROUPES }, GROUPES, [GROUPES]] },
+                  as: "g",
+                  in: {
+                    organeRef: "$$g.organeRef",
+                    pour: { $size: refsVotants("$$g.vote.decompteNominatif.pours.votant") },
+                    contre: { $size: refsVotants("$$g.vote.decompteNominatif.contres.votant") },
+                    abstention: { $size: refsVotants("$$g.vote.decompteNominatif.abstentions.votant") },
+                    moi: {
+                      $filter: {
+                        input: votants(`$$g.vote.decompteNominatif.${rubrique}.votant`),
+                        as: "x",
+                        cond: { $eq: ["$$x.acteurRef", acteurUid] },
+                      },
+                    },
+                  },
+                },
+              },
             },
-          }
-        )
+          },
+        ])
         .toArray();
-      return scrutins.map((s) => ({
-        scrutinUid: s.uid as string,
-        position,
-        numero: entier(s.numero),
-        dateScrutin: jourISO(s.dateScrutin),
-        codeTypeVote: valeur(objet(s.typeVote).codeTypeVote),
-        recherche: normaliserTexte(
-          `${valeur(s.titre) ?? ""} ${valeur(objet(objet(s.objet).dossierLegislatif).libelle) ?? ""}`
-        ),
-      }));
+      return scrutins.map((s): VoteLeger => {
+        const groupes = liste(s.groupes as unknown[]).map(objet);
+        const lignes: Record<string, PositionExprimee> = {};
+        let ligneGroupe: PositionExprimee | null = null;
+        let delegation = false;
+        for (const g of groupes) {
+          const sigle = sigles.get(valeur(g.organeRef) ?? "");
+          const ligne = sigle
+            ? ligneDuGroupe({ pour: Number(g.pour) || 0, contre: Number(g.contre) || 0, abstention: Number(g.abstention) || 0 })
+            : null;
+          if (sigle && ligne) lignes[sigle] = ligne;
+          const moi = liste(g.moi as unknown[]).map(objet)[0];
+          if (moi) {
+            ligneGroupe = ligne;
+            delegation = valeur(moi.parDelegation) === "true";
+          }
+        }
+        return {
+          scrutinUid: s.uid as string,
+          position,
+          ligneGroupe,
+          dissident: position !== "nonVotant" && ligneGroupe !== null && position !== ligneGroupe,
+          delegation,
+          lignes,
+          numero: entier(s.numero),
+          dateScrutin: jourISO(s.dateScrutin),
+          codeTypeVote: valeur(objet(s.typeVote).codeTypeVote),
+          recherche: normaliserTexte(
+            `${valeur(s.titre) ?? ""} ${valeur(objet(objet(s.objet).dossierLegislatif).libelle) ?? ""}`
+          ),
+        };
+      });
     })
   );
   return parPosition
@@ -259,6 +358,8 @@ async function detailler(acteurUid: string, page: VoteLeger[]): Promise<VoteActe
         scrutinRefUid: v.scrutinUid,
         codeTypeVote: v.codeTypeVote,
         dateVote: v.dateScrutin,
+        ligneGroupe: v.ligneGroupe,
+        dissident: v.dissident,
         scrutinRef: {
           uid: v.scrutinUid,
           numero: valeur(s.numero),
@@ -288,15 +389,39 @@ export async function getVotesActeurAN(
     positionVote = "",
     codeTypeVote = "",
     search = "",
-  }: { page?: number; perPage?: number; positionVote?: string; codeTypeVote?: string; search?: string }
+    dissidence = false,
+    delegation = "",
+    commeGroupe = "",
+    ordre = "recent",
+  }: {
+    page?: number;
+    perPage?: number;
+    positionVote?: string;
+    codeTypeVote?: string;
+    search?: string;
+    /** Seulement les votes contre la ligne de son groupe. */
+    dissidence?: boolean;
+    /** « oui » : votes confiés à un collègue ; « non » : votes émis en personne. */
+    delegation?: string;
+    /** Sigle d'un groupe : votes conformes à la ligne de ce groupe. */
+    commeGroupe?: string;
+    /** « ancien » : du plus ancien au plus récent. */
+    ordre?: string;
+  }
 ): Promise<PaginatedResponse<VoteActeur>> {
   let votes = await listeEnMemoire(acteurUid);
+  if (dissidence) votes = votes.filter((v) => v.dissident);
+  if (delegation === "oui") votes = votes.filter((v) => v.delegation);
+  if (delegation === "non") votes = votes.filter((v) => v.position !== "nonVotant" && !v.delegation);
+  if (commeGroupe) votes = votes.filter((v) => v.position !== "nonVotant" && v.lignes[commeGroupe] === v.position);
   if (positionVote) votes = votes.filter((v) => v.position === positionVote);
   if (codeTypeVote) votes = votes.filter((v) => v.codeTypeVote === codeTypeVote);
   const recherche = normaliserTexte(search).trim();
   if (recherche) {
     votes = votes.filter((v) => String(v.numero) === recherche || v.recherche.includes(recherche));
   }
+  // Copie avant d'inverser : la liste en mémoire sert aux appels suivants.
+  if (ordre === "ancien") votes = [...votes].reverse();
   const total = votes.length;
   return {
     data: await detailler(acteurUid, votes.slice((page - 1) * perPage, page * perPage)),

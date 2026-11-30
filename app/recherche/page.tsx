@@ -27,6 +27,7 @@ import type { DebatSearchResult } from "@/data/searchInterventions";
 import DossierBadge from "@/components/folders/DossierBadge";
 import type { ActeurSearchResult } from "@/data/mongo/searchActeurParNom";
 import type { DossierSearchResult } from "@/data/mongo/searchDossierParTitre";
+import { rechercheAssezLongue } from "@/lib/synonymesRecherche";
 import {
   familleQuestions,
   type FamilleQuestions,
@@ -373,6 +374,7 @@ export default async function RecherchePage({
             >
               {query ? `« ${query} »` : "Saisir une requête"}
             </Typography>
+            {/* Alertes : le traitement nocturne ne développe pas les sigles. */}
             {query.length >= 5 && (
               <AlerteButton
                 subjectType="recherche"
@@ -384,7 +386,7 @@ export default async function RecherchePage({
           </Stack>
         </Stack>
 
-        {query.length < 5 ? (
+        {!rechercheAssezLongue(query) ? (
           <Typography color="text.secondary">
             Saisissez au moins 5 caractères dans la barre de recherche ou dans le
             champ « Affiner la recherche » à gauche pour lancer une recherche.

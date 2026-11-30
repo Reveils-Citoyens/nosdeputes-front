@@ -12,10 +12,29 @@ import {
 import { ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
 import { useQueryState } from "nuqs";
 import DossierBadge from "@/components/folders/DossierBadge";
+import { DossierLignesSkeleton } from "@/components/navigation/DossiersPageSkeleton";
 import SearchInput from "@/components/SearchInput";
 import debounce from "@/utils/debounce";
 import { trackEvent } from "@/lib/umami";
 import type { DossierSearchResult } from "@/data/mongo/searchDossierParTitre";
+import { rechercheAssezLongue } from "@/lib/synonymesRecherche";
+import type { OrganeControle } from "@/data/mongo/controleAN";
+import { PastilleFiltre } from "@/components/filtres/FiltresListe";
+import { ControleBandeau, ControleListe, statutControle } from "./ControleTravaux";
+import { normalizeForSearch } from "@/lib/strings";
+
+/**
+ * Familles de dossiers, en pastilles au-dessus de la liste. « Contrôle et
+ * enquêtes » liste les commissions d'enquête et missions d'information par
+ * leur activité (réunions), et non par le classement des textes, fondé sur les
+ * amendements et les scrutins, où elles ont toutes un score nul.
+ */
+const FAMILLES: { cle: string | null; libelle: string; titre: string }[] = [
+  { cle: null, libelle: "Tous", titre: "Tous les dossiers" },
+  { cle: "loi", libelle: "Textes de loi", titre: "Textes de loi" },
+  { cle: "controle", libelle: "Contrôle et enquêtes", titre: "Contrôle et enquêtes" },
+  { cle: "resolution", libelle: "Résolutions", titre: "Résolutions" },
+];
 
 const PAGE_SIZE = 20;
 const MIN_SEARCH_CHARS = 5;
@@ -93,12 +112,15 @@ function DossierRow({ d }: { d: DossierSearchResult }) {
 
 // ─── DossierList ──────────────────────────────────────────────────────────────
 
-export default function DossierList() {
+export default function DossierList({ controle = [] }: { controle?: OrganeControle[] }) {
   const [search, setSearch] = useQueryState("search");
   const [codeProcedure] = useQueryState("codeProcedure");
   const [badge] = useQueryState("badge");
   const [theme] = useQueryState("theme");
   const [sort] = useQueryState("sort");
+  const [famille, setFamille] = useQueryState("famille");
+  const [commission] = useQueryState("commission");
+  const modeControle = famille === "controle";
 
   const [items, setItems] = React.useState<DossierSearchResult[]>([]);
   const seenUids = React.useRef(new Set<string>());
@@ -119,7 +141,7 @@ export default function DossierList() {
     debouncedSetSearch(next.trim());
   };
 
-  const isSearchMode = (search ?? "").trim().length >= MIN_SEARCH_CHARS;
+  const isSearchMode = rechercheAssezLongue(search ?? "");
 
   // Reset quand les filtres changent
   React.useEffect(() => {
@@ -135,9 +157,11 @@ export default function DossierList() {
     if (badge) params.set("badge", badge);
     if (sort) params.set("sort", sort);
     if (theme) params.set("theme", theme);
+    if (famille) params.set("famille", famille);
+    if (commission) params.set("commission", commission);
 
     let url: string;
-    if (q.length >= MIN_SEARCH_CHARS) {
+    if (rechercheAssezLongue(q)) {
       params.set("q", q);
       url = `/api/search/dossiers?${params}`;
     } else {
@@ -166,7 +190,7 @@ export default function DossierList() {
       });
 
     return () => { cancelled = true; };
-  }, [search, codeProcedure, badge, theme, sort]);
+  }, [search, codeProcedure, badge, theme, sort, famille, commission]);
 
   const loadMore = async () => {
     setLoading(true);
@@ -181,9 +205,11 @@ export default function DossierList() {
     if (badge) params.set("badge", badge);
     if (sort) params.set("sort", sort);
     if (theme) params.set("theme", theme);
+    if (famille) params.set("famille", famille);
+    if (commission) params.set("commission", commission);
 
     let url: string;
-    if (q.length >= MIN_SEARCH_CHARS) {
+    if (rechercheAssezLongue(q)) {
       params.set("q", q);
       url = `/api/search/dossiers?${params}`;
     } else {
@@ -210,6 +236,20 @@ export default function DossierList() {
 
   const remaining = Math.max(0, total - items.length);
 
+  const titreFamille = FAMILLES.find((f) => f.cle === (famille ?? null))?.titre ?? "Tous les dossiers";
+  // Même décompte que les pastilles « En cours » de la liste.
+  // Filtre de commission : les missions qu'elle a créées. Les commissions
+  // d'enquête, autonomes, ne relèvent d'aucune commission permanente.
+  const controleDeCommission = commission ? controle.filter((o) => o.organeParent === commission) : controle;
+  const controleActifs = controleDeCommission.filter((o) => statutControle(o) === "en_cours").length;
+  // Recherche dans les travaux de contrôle : sur l'intitulé, sans accents.
+  const rechercheControle = normalizeForSearch((search ?? "").trim());
+  const controleAffiches = rechercheControle
+    ? controleDeCommission.filter((o) => normalizeForSearch(o.libelle).includes(rechercheControle))
+    : controleDeCommission;
+  // Bandeau : sur la vue par défaut seulement, sans recherche ni filtre.
+  const afficherBandeau = !famille && !(search ?? "").trim() && !codeProcedure && !badge && !theme && !sort && !commission;
+
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
@@ -217,9 +257,15 @@ export default function DossierList() {
       {/* En-tête : titre de section + compteur */}
       <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 2 }}>
         <Typography variant="h6" fontWeight="bold" sx={{ color: "#1A1A1B" }}>
-          {isSearchMode ? "Résultats de recherche" : "Tous les dossiers"}
+          {isSearchMode ? "Résultats de recherche" : titreFamille}
         </Typography>
-        {!loading && total > 0 && (
+        {modeControle ? (
+          <Box
+            sx={{ bgcolor: "grey.100", color: "grey.700", fontWeight: "bold", fontSize: "0.7rem", px: 1, py: 0.25, borderRadius: "6px" }}
+          >
+            {controleAffiches.length}
+          </Box>
+        ) : !loading && total > 0 && (
           <Box
             sx={{
               bgcolor: "grey.100",
@@ -252,8 +298,42 @@ export default function DossierList() {
         </Typography>
       )}
 
+      {/* Familles de dossiers */}
+      <Stack direction="row" flexWrap="wrap" useFlexGap gap={1} sx={{ mb: 2 }} role="group" aria-label="Familles de dossiers">
+        {FAMILLES.map((f) => (
+          <PastilleFiltre
+            key={f.libelle}
+            actif={(famille ?? null) === f.cle}
+            onChange={() => setFamille(f.cle)}
+          >
+            {f.libelle}
+            {f.cle === "controle" && controleActifs > 0 ? (
+              <Box component="span" sx={{ ml: 0.75, opacity: 0.7, fontVariantNumeric: "tabular-nums" }}>
+                {controleActifs} en cours
+              </Box>
+            ) : null}
+          </PastilleFiltre>
+        ))}
+      </Stack>
+
+      {/* Filtre de commission en vue « Contrôle et enquêtes » : pourquoi les
+          commissions d'enquête n'y figurent pas. */}
+      {modeControle && commission ? (
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 2 }}>
+          Les commissions d&apos;enquête ne relèvent d&apos;aucune commission permanente : elles n&apos;apparaissent pas
+          avec ce filtre.
+        </Typography>
+      ) : null}
+
+      {/* Vue par défaut : les travaux de contrôle du moment, au-dessus des textes. */}
+      {afficherBandeau ? (
+        <ControleBandeau organes={controle} />
+      ) : null}
+
+      {modeControle ? <ControleListe organes={controleAffiches} /> : null}
+
       {/* Liste */}
-      {items.length > 0 && (
+      {!modeControle && items.length > 0 && (
         <Stack spacing={0.5}>
           {items.map((d) => (
             <DossierRow key={d.uid} d={d} />
@@ -262,7 +342,7 @@ export default function DossierList() {
       )}
 
       {/* État vide */}
-      {!loading && items.length === 0 && (
+      {!modeControle && !loading && items.length === 0 && (
         <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
           {isSearchMode
             ? `Aucun dossier trouvé pour « ${(search ?? "").trim()} ».`
@@ -270,15 +350,16 @@ export default function DossierList() {
         </Typography>
       )}
 
-      {/* Loader initial */}
-      {loading && items.length === 0 && (
-        <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
-          <CircularProgress size={32} />
+      {/* Chargement initial : des lignes de la taille des vraies, comme le
+          squelette de la page, plutôt qu'un rond qui faisait sauter la liste. */}
+      {!modeControle && loading && items.length === 0 && (
+        <Box role="status" aria-label="Chargement des dossiers">
+          <DossierLignesSkeleton />
         </Box>
       )}
 
       {/* Bouton load-more */}
-      {remaining > 0 && (
+      {!modeControle && remaining > 0 && (
         <Box sx={{ display: "flex", justifyContent: "center", mt: 2 }}>
           <Button
             onClick={loadMore}

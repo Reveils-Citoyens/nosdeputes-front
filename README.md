@@ -4,7 +4,7 @@
 ## Import nocturne
 
 Le workflow `.github/workflows/imports_nocturnes.yml` fixe la version de
-Tricoteuses avec `TRICOTEUSES_COMMIT` et installe son lockfile avec `npm ci`.
+Tricoteuses avec `TRICOTEUSES_COMMIT` et installe ses dépendances verrouillées (`package-lock.json`) avec `npm ci`.
 Il récupère les commissions séparément, puis appelle `data:retrieve_open_data`
 et `data:reorganize_data`. Il n'appelle pas `data:download` : son nettoyage
 produit des fichiers `_nettoye` inutilisés par `ND.py` et exige les commissions
@@ -18,7 +18,7 @@ contrôle ne garantit ni l'exhaustivité des exports ni leur validité métier.
   hors de l'import ; les anciens documents sont conservés et une alerte est émise.
 - Une erreur de téléchargement, de réorganisation ou de validation des autres
   sources bloque l'ingestion. Le workflow reste en échec et tente une alerte
-  avec le lien vers les logs (si les dépendances Python sont installées).
+  avec le lien vers les journaux d'exécution (si les dépendances Python sont installées).
 - Les alertes utilisent `RESEND_API_KEY`, `RESEND_FROM` et `ALERTE_IMPORT_EMAIL`.
   Sans clé Resend, elles sont seulement journalisées.
 - Deux exécutions de ce workflow ne peuvent pas écrire simultanément en base.
@@ -31,7 +31,7 @@ intégrée à la branche par défaut du dépôt (`staging` actuellement), utilis
 les exécutions planifiées.
 Après correction d'une panne, une exécution manuelle du workflow complet permet
 de reprendre l'import. Une erreur dans `ND.py` lui-même peut laisser une mise
-à jour partielle ; consulter les logs avant de relancer.
+à jour partielle ; consulter les journaux d'exécution avant de relancer.
 
 ## Flux RSS
 
@@ -61,23 +61,23 @@ Le rendu est dans `lib/rss.ts`, la transformation des données dans
 - Missions d'information et commissions d'enquête : absentes de l'API, leur
   flux est valide mais vide.
 
-## Run the project locally
+## Lancer le projet en local
 
-### Get the code
+### Récupérer le code
 
-To get the full project locally, you need to clone the following repository:
+Pour disposer du projet complet en local, il faut cloner les dépôts suivants :
 
-- This repository: The frontend
-- [tricoteuses-api parlement](https://git.tricoteuses.fr/logiciels/tricoteuses-api-parlement/): This repository is the backend that manage a DB with all the needed data and provide an API the get them.
-- [tricoteuses-assemblee](https://git.tricoteuses.fr/logiciels/tricoteuses-assemblee): Is a toolbox to download and manipulate data from the assemblée nationale.
+- ce dépôt : le site (front-end) ;
+- [tricoteuses-api-parlement](https://git.tricoteuses.fr/logiciels/tricoteuses-api-parlement/) : le serveur, qui gère une base de données contenant toutes les données nécessaires et fournit une API pour les interroger ;
+- [tricoteuses-assemblee](https://git.tricoteuses.fr/logiciels/tricoteuses-assemblee) : une boîte à outils pour télécharger et manipuler les données de l'Assemblée nationale.
 
-### Get the data
+### Récupérer les données
 
-You can follow the instruction from the [tricoteuses-api parlement](https://git.tricoteuses.fr/logiciels/tricoteuses-api-parlement/) repository to get a working API.
+Les instructions du dépôt [tricoteuses-api-parlement](https://git.tricoteuses.fr/logiciels/tricoteuses-api-parlement/) permettent d'obtenir une API fonctionnelle.
 
-If like me you're not that good with DB management, you can install docker, and run the following command:
+Si vous n'êtes pas à l'aise avec l'administration de bases de données, vous pouvez installer Docker et lancer la commande suivante :
 
-```
+```bash
 docker run -d \
  --name assemblee_postgres \
  -e POSTGRES_PASSWORD=postgres \
@@ -88,64 +88,64 @@ docker run -d \
  ankane/pgvector:latest
 ```
 
-It create a DB that you will be able to start with `docker start assemblee_postgres` command. The DB will be accessible at `postgres://postgres:postgres@localhost:5431/assemblee?schema=public`.
+Elle crée une base de données, que l'on démarre ensuite avec `docker start assemblee_postgres`. La base est accessible à l'adresse `postgres://postgres:postgres@localhost:5431/assemblee?schema=public`.
 
-### Run the website
+### Lancer le site
 
-## Install
+#### Installation
 
-Run the following command to install the project.
+Pour installer les dépendances du projet :
 
 ```bash
-npm run install
+npm install
 ```
 
-Replace the `.env.example` by a `.env` with a correct value to your locale version of the API with `NEXT_PUBLIC_TRICOTEUSES_API_URL`
+Copier ensuite `.env.example` en `.env` et y renseigner les bonnes valeurs, notamment `NEXT_PUBLIC_TRICOTEUSES_API_URL`, l'adresse de votre version locale de l'API.
 
-## Start dev server
+#### Serveur de développement
 
-Run the folowing command to start the dev server.
+Pour démarrer le serveur de développement :
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Ouvrir [http://localhost:3000](http://localhost:3000) dans un navigateur pour voir le résultat.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Les pages se trouvent dans `app/` (la page d'accueil dans `app/page.tsx`) : elles se mettent à jour automatiquement à chaque modification.
 
-## Visite guidé de la codebase
+## Visite guidée du code
 
-### Communiquer avec le backend
+### Communiquer avec le serveur
 
-L'API utilise [Prisma](https://www.prisma.io/) comme ORM.
-On peut récupérer les types généré par l'ORM dans notre projet grace à `@prisma/client`.
+L'API utilise [Prisma](https://www.prisma.io/) pour accéder à la base de données.
+On récupère dans ce projet les types générés par Prisma grâce à `@prisma/client`.
 
-Par example si on veut manipuler des amendements, on peut faire.
+Par exemple, pour manipuler des amendements :
 
 ```ts
 import { Amendement } from "@prisma/client";
 ```
 
-Attention, le typage correspond à la DB. L'API renvoit évidement une version séréalisée. Ils faut donc transformer les chaines de characteres en `Date`.
+Attention : ces types correspondent à la base de données, alors que l'API renvoie une version sérialisée. Il faut donc convertir les chaînes de caractères en `Date`.
 
-### Structure des dossiers
+### Organisation des dossiers
 
-- `/app` Le routing system de NextJS
-- `/components` An attempt to have some components shared between multiple pages.
-- `/data` All the functions calling the API to get data and type them using the.
-- `/utils` Des petits bouts de code bien pratique.
+- `/app` : les routes du site (routage de Next.js) ;
+- `/components` : des composants partagés entre plusieurs pages ;
+- `/data` : les fonctions qui interrogent l'API et la base de données, et typent leurs résultats ;
+- `/utils` : de petits utilitaires bien pratiques.
 
-Pour info:
+À savoir :
 
-- La séparation entre `app` et `component` est pas tres propre pour des raison de mauvaise habitude au début du projet
-- Il y a un mixte entre les server components et client components. Je ne suis pas un expert du sujet. Je fais probablement des choses peu optimale.
+- la séparation entre `app` et `components` n'est pas très nette, par habitude prise au début du projet ;
+- le projet mêle composants serveur et composants client, sans toujours en faire l'usage optimal.
 
-## Learn More
+## Pour aller plus loin
 
-To learn more about Next.js, take a look at the following resources:
+Pour en savoir plus sur Next.js :
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- [la documentation de Next.js](https://nextjs.org/docs) : fonctionnalités et API ;
+- [Learn Next.js](https://nextjs.org/learn) : un tutoriel interactif (en anglais).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
+Le [dépôt GitHub de Next.js](https://github.com/vercel/next.js/) accueille aussi les retours et les contributions.

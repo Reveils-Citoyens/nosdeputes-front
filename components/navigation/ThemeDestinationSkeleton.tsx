@@ -14,7 +14,8 @@ export default function ThemeDestinationSkeleton({ kind, slug }: { kind: "domain
   return <SkeletonStatus label={label}>
     <TopLoadingBar />
     <Container maxWidth="md" sx={{ py: { xs: 4, md: 8 } }}>
-      <Skeleton width={150} height={24} sx={{ mb: 4 }} />
+      {/* Lien de retour : 21 px, comme sur la page (icône et texte). */}
+      <Skeleton width={150} height={21} sx={{ mb: 4 }} />
       <Stack spacing={1.5} sx={{ mb: kind === "domain" ? 4 : 5 }}>
         <Typography variant="overline" fontWeight="bold" color="text.secondary" sx={{ letterSpacing: "0.15em" }}>{kind === "domain" ? "Grand domaine" : "Thème"}</Typography>
         <Stack direction="row" spacing={2} alignItems="center" sx={kind === "theme" ? { height: { xs: 120, md: 168 }, px: { xs: 3, md: 5 }, borderRadius: "16px", background: "linear-gradient(135deg, #2A2A2E 0%, #161618 100%)" } : undefined}>
@@ -22,7 +23,7 @@ export default function ThemeDestinationSkeleton({ kind, slug }: { kind: "domain
           {meta ? <Typography component="h1" sx={{ fontSize: kind === "theme" ? { xs: "1.4rem", md: "2rem" } : { xs: "1.75rem", md: "2.5rem" }, fontWeight: "bold", lineHeight: 1.2, ...(kind === "theme" && { color: "#fff" }) }}>{meta.label}</Typography> : <Skeleton height={48} sx={{ flex: 1 }} />}
         </Stack>
         {meta ? <Typography variant="body1" color="text.secondary" sx={{ maxWidth: kind === "theme" ? 580 : "none", lineHeight: 1.6 }}>{meta.description}</Typography> : <Skeleton height={26} width="80%" />}
-        <Stack direction="row" spacing={2}><Skeleton width={180} height={24} />{kind === "theme" && <Skeleton variant="rounded" width={110} height={32} />}</Stack>
+        <Stack direction="row" spacing={2}><Skeleton width={180} height={21} />{kind === "theme" && <Skeleton variant="rounded" width={110} height={31} />}</Stack>
       </Stack>
       {kind === "domain" && <Box sx={{ mb: 5 }}>
         <Typography variant="overline" fontWeight="bold" color="text.secondary" sx={{ display: "block", mb: 1.5 }}>Thèmes inclus</Typography>
@@ -33,9 +34,12 @@ export default function ThemeDestinationSkeleton({ kind, slug }: { kind: "domain
         </Box>
       </Box>}
       <Stack spacing={1.5}>
+        {/* Même géométrie que components/themes/DossierThemeList : type (22 px),
+            titre sur une ligne (20 px), résumé sur deux (38 px), soit 134 px. */}
         {[0, 1, 2, 3].map(index => <Box key={index} sx={{ p: 2.5, border: 1, borderColor: "grey.200", borderRadius: "12px" }}>
-          <Skeleton variant="rounded" width={120} height={22} sx={{ mb: 1.5 }} />
-          <Skeleton height={26} width="85%" /><Skeleton height={26} width="70%" /><Skeleton height={20} width="95%" />
+          <Skeleton variant="rounded" width={120} height={22} sx={{ mb: 0.75 }} />
+          <Skeleton height={20} width="85%" sx={{ mb: 0.75 }} />
+          <Skeleton height={19} width="95%" /><Skeleton height={19} width="70%" />
         </Box>)}
       </Stack>
     </Container>

@@ -172,11 +172,13 @@ async function completer(page: Resume[]): Promise<AmendementActeur[]> {
 
 export async function getAmendementsActeurAN(
   acteurUid: string,
-  { page = 1, perPage = 10, sortAmendement = "", search = "" }: {
+  { page = 1, perPage = 10, sortAmendement = "", search = "", ordre = "recent" }: {
     page?: number;
     perPage?: number;
     sortAmendement?: string;
     search?: string;
+    /** « ancien » : du plus ancien au plus récent. */
+    ordre?: string;
   }
 ): Promise<PaginatedResponse<AmendementActeur>> {
   let liste = await listeEnMemoire(acteurUid);
@@ -196,6 +198,9 @@ export async function getAmendementsActeurAN(
         String(a.numeroOrdreDepot) === numero
     );
   }
+
+  // Copie avant d'inverser : la liste en mémoire sert aux appels suivants.
+  if (ordre === "ancien") liste = [...liste].reverse();
 
   const total = liste.length;
   const data = await completer(liste.slice((page - 1) * perPage, page * perPage));

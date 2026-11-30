@@ -3,8 +3,6 @@ import * as React from "react";
 import Link from "next/link";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
 import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -13,6 +11,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import type { JourneeActeur } from "@/data/mongo/getJourneesActeur";
+import { SelectFiltre } from "@/components/filtres/FiltresListe";
 
 /**
  * L'index des journées. Un tableau, pas un graphe : ici on ne cherche pas une
@@ -82,20 +81,13 @@ export default function JourneesClient(props: {
           {filtrees.length} journée{filtrees.length > 1 ? "s" : ""} avec activité
           enregistrée
         </Typography>
-        <Select
-          value={filtre}
-          onChange={(event) => setFiltre(event.target.value as Filtre)}
-          disableUnderline
-          variant="standard"
-          size="small"
-          sx={{ fontSize: "0.9rem", color: "#666", minWidth: 200 }}
-        >
-          {(Object.keys(FILTRES) as Filtre[]).map((clef) => (
-            <MenuItem key={clef} value={clef}>
-              {FILTRES[clef].label}
-            </MenuItem>
-          ))}
-        </Select>
+        <SelectFiltre
+          valeur={filtre}
+          onChange={setFiltre}
+          options={(Object.keys(FILTRES) as Filtre[]).map((clef): [Filtre, string] => [clef, FILTRES[clef].label])}
+          ariaLabel="Indicateur"
+          valeurParDefaut="tout"
+        />
       </Stack>
 
       <Box sx={{ overflowX: "auto" }}>
@@ -114,7 +106,8 @@ export default function JourneesClient(props: {
           <TableBody>
             {filtrees.slice(0, visibles).map((journee) => (
               <TableRow key={journee.date} hover>
-                <TableCell>
+                {/* Date sur une ligne : le tableau défile plutôt que de la couper. */}
+                <TableCell sx={{ whiteSpace: "nowrap" }}>
                   <Link
                     href={`/depute/${props.slug}/activite/${journee.date}`}
                     style={{ textDecoration: "underline", color: "inherit" }}

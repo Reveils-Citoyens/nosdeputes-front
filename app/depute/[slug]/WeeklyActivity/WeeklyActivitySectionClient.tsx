@@ -1,8 +1,6 @@
 "use client";
 import * as React from "react";
 import Box from "@mui/material/Box";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import InfoDialogIcon from "@/components/InfoDialog/InfoDialogIcon";
@@ -18,6 +16,7 @@ import {
   type FenetreActivite,
 } from "./useAgregateWeeklyStats";
 import type { StatistiqueHebdomadaire } from "@/data/mongo/getStatistiquesHebdomadaires";
+import { SelectFiltre } from "@/components/filtres/FiltresListe";
 
 /**
  * Deux bandes plutôt qu'un menu déroulant par indicateur : voir les deux en même
@@ -53,9 +52,8 @@ export default function WeeklyActivitySectionClient(props: {
 }) {
   // Mandat achevé : les 12 derniers mois peuvent tomber entièrement après son
   // départ ; toute la législature montre son mandat en entier.
-  const [fenetre, setFenetre] = React.useState<FenetreActivite>(
-    props.mandatAcheve ? "LEGISLATURE" : "LAST_YEAR"
-  );
+  const fenetreParDefaut: FenetreActivite = props.mandatAcheve ? "LEGISLATURE" : "LAST_YEAR";
+  const [fenetre, setFenetre] = React.useState<FenetreActivite>(fenetreParDefaut);
   const { dataset } = useAgregateWeeklyStats(props, fenetre);
   const avecHorsMandat = dataset.some((semaine) => semaine.horsMandat);
   const finMandat = props.mandatAcheve ? props.periodes?.at(-1)?.fin : null;
@@ -71,31 +69,13 @@ export default function WeeklyActivitySectionClient(props: {
         <Typography variant="subtitle1" fontWeight="bold" component="h2">
           Activité hebdomadaire
         </Typography>
-        <Select
-          value={fenetre}
-          onChange={(event) => setFenetre(event.target.value as FenetreActivite)}
-          disableUnderline
-          variant="standard"
-          sx={{
-            minWidth: 180,
-            backgroundColor: "white",
-            borderRadius: "50px",
-            fontSize: "0.9rem",
-            color: "#666",
-            "& .MuiSelect-select": {
-              py: 1,
-              px: 2,
-              backgroundColor: "transparent !important",
-            },
-            "& .MuiSvgIcon-root": { right: "12px", color: "#888" },
-          }}
-        >
-          {FENETRES_ORDONNEES.map((clef) => (
-            <MenuItem key={clef} value={clef}>
-              {FENETRES[clef].label}
-            </MenuItem>
-          ))}
-        </Select>
+        <SelectFiltre
+          valeur={fenetre}
+          onChange={setFenetre}
+          options={FENETRES_ORDONNEES.map((clef): [FenetreActivite, string] => [clef, FENETRES[clef].label])}
+          ariaLabel="Période"
+          valeurParDefaut={fenetreParDefaut}
+        />
       </Stack>
 
       {finMandat ? (
@@ -110,9 +90,11 @@ export default function WeeklyActivitySectionClient(props: {
       <Stack spacing={1.5}>
         {BANDES.map((bande) => (
           <Box key={bande.variante}>
+            {/* Titre et légende alignés sur la ligne de base du texte : centrés,
+                la légende (plus petite) paraissait un ou deux pixels trop haut. */}
             <Stack
               direction="row"
-              alignItems="center"
+              alignItems="baseline"
               flexWrap="wrap"
               sx={{ columnGap: 1.5, rowGap: 0.5 }}
             >
@@ -124,41 +106,13 @@ export default function WeeklyActivitySectionClient(props: {
               </Stack>
 
               {SEGMENTS[bande.variante].map((segment) => (
-                <Stack
-                  key={segment.clef}
-                  direction="row"
-                  alignItems="center"
-                  spacing={0.5}
-                >
-                  <Box
-                    sx={{
-                      width: 10,
-                      height: 10,
-                      borderRadius: "2px",
-                      bgcolor: segment.couleur,
-                      flexShrink: 0,
-                    }}
-                  />
-                  <Typography variant="caption" color="text.secondary">
-                    {segment.label}
-                  </Typography>
-                </Stack>
+                <ElementLegende key={segment.clef} fond={segment.couleur} libelle={segment.label} />
               ))}
               {avecHorsMandat ? (
-                <Stack direction="row" alignItems="center" spacing={0.5}>
-                  <Box
-                    sx={{
-                      width: 10,
-                      height: 10,
-                      borderRadius: "2px",
-                      flexShrink: 0,
-                      background: `repeating-linear-gradient(45deg, ${HACHURE} 0 2px, transparent 2px 4px)`,
-                    }}
-                  />
-                  <Typography variant="caption" color="text.secondary">
-                    Hors mandat
-                  </Typography>
-                </Stack>
+                <ElementLegende
+                  fond={`repeating-linear-gradient(45deg, ${HACHURE} 0 2px, transparent 2px 4px)`}
+                  libelle="Hors mandat"
+                />
               ) : null}
             </Stack>
 
@@ -167,5 +121,30 @@ export default function WeeklyActivitySectionClient(props: {
         ))}
       </Stack>
     </Box>
+  );
+}
+
+/**
+ * Élément de légende : la pastille dans le texte (en ligne), pour que
+ * l'élément ait la ligne de base de son libellé et s'aligne sur le titre.
+ */
+function ElementLegende({ fond, libelle }: { fond: string; libelle: string }) {
+  return (
+    <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+      <Box
+        component="span"
+        sx={{
+          display: "inline-block",
+          width: 10,
+          height: 10,
+          mr: 0.5,
+          borderRadius: "2px",
+          background: fond,
+          // Centrée sur les minuscules du libellé.
+          verticalAlign: "-1px",
+        }}
+      />
+      {libelle}
+    </Typography>
   );
 }

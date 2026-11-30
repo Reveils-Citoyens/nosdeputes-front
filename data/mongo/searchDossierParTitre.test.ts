@@ -28,3 +28,13 @@ describe("clauseRecherche", () => {
     expect(JSON.stringify(clauseRecherche("intelligence artificielle"))).toContain("fuzzy");
   });
 });
+
+describe("sigles", () => {
+  it("cherche aussi la forme développée d'un sigle", () => {
+    const texte = JSON.stringify(clauseRecherche("PLFSS 2027"));
+    expect(texte).toContain("sécurité");
+    expect(texte).toContain('"query":"PLFSS 2027"');
+    // Sans sigle, une seule forme.
+    expect(JSON.stringify(clauseRecherche("fin de vie"))).not.toContain("minimumShouldMatch\":1,\"should");
+  });
+});

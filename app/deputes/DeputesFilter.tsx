@@ -14,6 +14,7 @@ import { ordreHemicycle } from "@/lib/proximite";
 import { Filter } from "./Filter";
 import { groupDeputes } from "./groupDeputes";
 import { Acteur, Mandat, Organe } from "@prisma/client";
+import { useQueryState } from "nuqs";
 import type { DeputeListItem } from "./deputeListItem";
 
 export interface DeputeFilterProps {
@@ -30,6 +31,14 @@ export default function DeputesFilter(props: DeputeFilterProps) {
   const [numeroDepartement, setNumeroDepartement] = React.useState<
     string | null
   >(null);
+  const [groupeUid, setGroupeUid] = useQueryState("groupe");
+  const groupes = React.useMemo(
+    () =>
+      Object.values(groups)
+        .filter((g) => (uidPerGroup[g.uid] ?? []).length > 0)
+        .sort((a, b) => ordreHemicycle(a.libelleAbrev, b.libelleAbrev)),
+    [groups, uidPerGroup]
+  );
 
   return (
     <React.Fragment>
@@ -38,6 +47,9 @@ export default function DeputesFilter(props: DeputeFilterProps) {
           <Filter
             numeroDepartement={numeroDepartement}
             handleNumeroDepartement={setNumeroDepartement}
+            groupes={groupes}
+            groupeUid={groupeUid}
+            handleGroupe={setGroupeUid}
           />
         </FilterContainer>
         {/* Même allure que le bloc « Filtrer » : une carte, pas un bouton. */}
@@ -107,6 +119,7 @@ export default function DeputesFilter(props: DeputeFilterProps) {
           uidPerCirco={uidPerCirco}
           groups={groups}
           numeroDepartement={numeroDepartement}
+          groupeUid={groupes.some((g) => g.uid === groupeUid) ? groupeUid : null}
         />
       </Stack>
     </React.Fragment>

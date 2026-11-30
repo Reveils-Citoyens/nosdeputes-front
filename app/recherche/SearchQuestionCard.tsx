@@ -15,12 +15,20 @@ import StatusChip from "@/components/StatusChip";
 import ActeurCard from "@/components/folders/ActeurCard";
 import { capitalizeFirst } from "@/lib/strings";
 import type { QuestionSearchResult } from "@/data/mongo/searchQuestion";
+import type { VideoQuestion } from "@/data/videosQuestions";
+import BoutonVideoQuestion from "@/components/BoutonVideoQuestion";
+import { useLecteur } from "@/components/LecteurPersistant";
 
 export default function SearchQuestionCard({
   question: q,
+  video = null,
 }: {
   question: QuestionSearchResult;
+  /** Vidéo d'une question orale : `undefined` pendant la recherche, `null` sans vidéo. */
+  video?: VideoQuestion | null;
 }) {
+  const { lire, lecteurLocal } = useLecteur();
+  const orale = /^QANR5L\d+Q(G|OSD)\d+$/.test(q.uid);
   const date = q.dateDepot
     ? new Date(q.dateDepot).toLocaleDateString("fr-FR", {
         day: "numeric",
@@ -40,6 +48,7 @@ export default function SearchQuestionCard({
   const showRepondueBadge = isEcrite && hasResponseText;
 
   return (
+    <>
     <Accordion
       elevation={0}
       disableGutters
@@ -105,7 +114,8 @@ export default function SearchQuestionCard({
                 spacing={0.5}
                 flexWrap="wrap"
                 useFlexGap
-                sx={{ flexShrink: 0, justifyContent: "flex-end" }}
+                // Peut passer à la ligne plutôt que déborder de la carte.
+                sx={{ flexShrink: 1, minWidth: 0, justifyContent: "flex-end" }}
               >
                 {q.rubrique && (
                   <StatusChip size="small" label={capitalizeFirst(q.rubrique)} />
@@ -114,6 +124,16 @@ export default function SearchQuestionCard({
                 {showRepondueBadge && (
                   <StatusChip size="small" status="validated" label="Répondue" />
                 )}
+                {orale ? (
+                  <BoutonVideoQuestion
+                    disponible={!!video}
+                    libelle={q.titre}
+                    onLire={() =>
+                      video &&
+                      lire({ video: video.video, seconde: video.seconde, legende: `${q.type ?? "Question"} — ${q.titre}` })
+                    }
+                  />
+                ) : null}
               </Stack>
             )}
           </Stack>
@@ -188,5 +208,9 @@ export default function SearchQuestionCard({
         </Stack>
       </AccordionDetails>
     </Accordion>
+    {/* Hors de l'accordéon : sa partie repliable est masquée (visibility) une
+        fois refermée, et le lecteur avec elle. */}
+    {lecteurLocal}
+    </>
   );
 }

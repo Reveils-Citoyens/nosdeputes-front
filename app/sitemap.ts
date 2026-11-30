@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { THEMES, type ThemeSlug } from "@/data/themes";
 import { THEME_GROUPS } from "@/data/themeGroups";
 import { getDeputes } from "@/data/getDeputes";
+import { getOrganesControle } from "@/data/mongo/controleAN";
 import { getParlementDb } from "@/lib/mongodb";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_URL || "https://www.nosdeputes.fr";
@@ -91,14 +92,27 @@ async function dossiersSitemap(): Promise<MetadataRoute.Sitemap> {
       )
       .toArray();
     const now = new Date();
-    return docs
-      .filter((d) => d.uid && d.legislature)
-      .map((d) => ({
-        url: `${BASE}/${d.legislature}/dossier/${d.uid}`,
+    // Commissions d'enquête et missions d'information : leur page
+    // (/controle/…), la plupart n'ayant pas de dossier.
+    const controle = await getOrganesControle();
+    // Leurs dossiers renvoient vers ces pages : on ne les liste pas.
+    const rediriges = new Set(controle.flatMap((o) => o.dossiersRediriges));
+    return [
+      ...docs
+        .filter((d) => d.uid && d.legislature && !rediriges.has(String(d.uid)))
+        .map((d) => ({
+          url: `${BASE}/${d.legislature}/dossier/${d.uid}`,
+          lastModified: now,
+          changeFrequency: "weekly" as const,
+          priority: 0.7,
+        })),
+      ...controle.map((o) => ({
+        url: `${BASE}/controle/${o.uid}`,
         lastModified: now,
         changeFrequency: "weekly" as const,
-        priority: 0.7,
-      }));
+        priority: o.score > 0 ? 0.7 : 0.5,
+      })),
+    ];
   } catch (error) {
     console.error("[sitemap] dossiers erreur:", error);
     return [];

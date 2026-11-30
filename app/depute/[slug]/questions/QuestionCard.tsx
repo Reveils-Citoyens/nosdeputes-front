@@ -15,12 +15,20 @@ import StatusChip from "@/components/StatusChip";
 import { capitalizeFirst } from "@/lib/strings";
 import LienSource from "@/components/LienSource";
 import { urlQuestion } from "@/lib/sourcesAN";
+import BoutonVideoQuestion from "@/components/BoutonVideoQuestion";
+import { useLecteur } from "@/components/LecteurPersistant";
+import type { VideoQuestion } from "@/data/videosQuestions";
 
 type QuestionCardProps = {
   question: Question & { ministerInteroge: Organe | null };
   defaultExpanded?: boolean;
   /** Étiquette du type de question : utile seulement quand plusieurs types se côtoient. */
   afficherType?: boolean;
+  /**
+   * Vidéo d'une question orale : `undefined` tant qu'on la cherche, `null`
+   * introuvable ou sans objet (question écrite).
+   */
+  video?: VideoQuestion | null;
 };
 
 /** Noms des types de question de l'Assemblée, à la place de leur sigle. */
@@ -47,12 +55,24 @@ export default function QuestionCard(props: QuestionCardProps) {
     },
     defaultExpanded = false,
     afficherType = true,
+    video = null,
   } = props;
+  const { lire, lecteurLocal } = useLecteur();
+  const orale = type === "QG" || type === "QOSD";
+  const lireVideo = () => {
+    if (!video) return;
+    lire({
+      video: video.video,
+      seconde: video.seconde,
+      legende: `${LIBELLES_TYPE[type ?? ""] ?? "Question"} — ${titre || `n° ${numero}`}`,
+    });
+  };
 
   const pannelId = `${uid}-pannel`;
   const headerId = `${uid}-header`;
 
   return (
+    <>
     <Accordion
       id={`question-${uid}`}
       defaultExpanded={defaultExpanded}
@@ -72,8 +92,9 @@ export default function QuestionCard(props: QuestionCardProps) {
         expandIcon={<ExpandMoreIcon />}
         sx={{
           px: 2,
+          // Même hauteur ouverte ou fermée : le titre ne bouge pas au dépliage.
           minHeight: 48,
-          "&.Mui-expanded": { minHeight: 64 },
+          "&.Mui-expanded": { minHeight: 48 },
         }}
         aria-controls={pannelId}
         id={headerId}
@@ -133,6 +154,9 @@ export default function QuestionCard(props: QuestionCardProps) {
             {afficherType && type && (
               <StatusChip size="small" label={LIBELLES_TYPE[type] ?? type} />
             )}
+            {orale ? (
+              <BoutonVideoQuestion disponible={!!video} libelle={titre || `n° ${numero}`} onLire={lireVideo} />
+            ) : null}
           </Stack>
         </Stack>
       </AccordionSummary>
@@ -256,6 +280,10 @@ export default function QuestionCard(props: QuestionCardProps) {
         </Stack>
       </AccordionDetails>
     </Accordion>
+    {/* Hors de l'accordéon : sa partie repliable est masquée (visibility) une
+        fois refermée, et le lecteur avec elle. */}
+    {lecteurLocal}
+    </>
   );
 }
 

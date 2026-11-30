@@ -16,6 +16,7 @@ import Link from "@/components/navigation/NavigationLink";
 import { useFeedbackRouter as useRouter } from "@/components/navigation/PageNavigation";
 import type { ActeurSearchResult } from "@/data/mongo/searchActeurParNom";
 import type { DossierSearchResult } from "@/data/mongo/searchDossierParTitre";
+import { rechercheAssezLongue } from "@/lib/synonymesRecherche";
 
 function toSlug(prenom: string, nom: string): string {
   return `${prenom}-${nom}`
@@ -57,7 +58,6 @@ function isActeur(
 
 const emptyOptions = [] as const;
 
-const MIN_CHARS = 5;
 
 export default function SearchBar() {
   const router = useRouter();
@@ -74,7 +74,7 @@ export default function SearchBar() {
   const [loading, setLoading] = React.useState(false);
 
   React.useEffect(() => {
-    if (inputValue.length < MIN_CHARS) {
+    if (!rechercheAssezLongue(inputValue)) {
       setActeursOptions(value && isActeur(value) ? [value] : emptyOptions);
       setDossierOptions(value && !isActeur(value) ? [value] : emptyOptions);
       setLoading(false);
@@ -151,14 +151,14 @@ export default function SearchBar() {
         loadingText="Recherche en cours…"
         noOptionsText="Aucun résultat"
         openOnFocus={false}
-        open={inputValue.length >= MIN_CHARS}
+        open={rechercheAssezLongue(inputValue)}
         onChange={(_e, newValue) => setValue(newValue)}
         onInputChange={(_e, newInputValue) => setInputValue(newInputValue)}
         renderInput={(params) => (
           <TextField
             {...params}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && inputValue.trim().length >= MIN_CHARS) {
+              if (e.key === "Enter" && rechercheAssezLongue(inputValue)) {
                 e.preventDefault();
                 router.push(`/recherche?q=${encodeURIComponent(inputValue.trim())}`);
               }
@@ -196,7 +196,7 @@ export default function SearchBar() {
             }}
           >
             {children}
-            {inputValue.trim().length >= MIN_CHARS && (
+            {rechercheAssezLongue(inputValue) && (
               <Box
                 onMouseDown={(e) => e.preventDefault()}
                 sx={{ borderTop: "1px solid", borderColor: "grey.100" }}

@@ -11,7 +11,10 @@ export type DossierBadgeCode =
   | "en_pause"
   | "en_cours"
   | "termine"
-  | "inactif";
+  | "inactif"
+  // Réunions (commissions d'enquête, missions d'information)
+  | "a_venir"
+  | "aujourdhui";
 
 type BadgeStyle = {
   label: string;
@@ -79,6 +82,19 @@ const STYLES: Record<DossierBadgeCode, BadgeStyle | null> = {
   },
   // Pas de badge visible pour les dossiers inactifs : on retourne null
   inactif: null,
+  // Réunions à venir : gris neutres, une date n'est pas un état politique.
+  a_venir: {
+    label: "À venir",
+    bg: "#f1f5f9",
+    text: "#475569",
+    dot: "#94a3b8",
+  },
+  aujourdhui: {
+    label: "Aujourd'hui",
+    bg: "#e2e8f0",
+    text: "#1e293b",
+    dot: "#334155",
+  },
 };
 
 /**

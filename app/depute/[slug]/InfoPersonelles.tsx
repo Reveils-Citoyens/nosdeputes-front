@@ -6,6 +6,7 @@ import { getActeurMandats } from "@/data/getActeurMandats";
 import InfoDialogIcon from "@/components/InfoDialog/InfoDialogIcon";
 import { getPeriodesMandat } from "@/data/getPeriodesMandat";
 import { dateLongue } from "@/lib/periodesMandat";
+import Link from "@/components/navigation/NavigationLink";
 
 export default async function InfoPersonelles({
   acteurUid,
@@ -30,6 +31,37 @@ export default async function InfoPersonelles({
   const derniergroupeParlementaire = sortedMandats.filter(
     (mandat) => mandat.typeOrgane === "GP"
   )[0];
+
+  const groupe = derniergroupeParlementaire?.organeRef ?? null;
+  const couleurGroupe = groupe?.couleurAssociee || "#e0e0e0";
+  const chipGroupe = (
+    <Chip
+      clickable={!!groupe}
+      label={groupe?.libelle ?? "-"}
+      size="small"
+      sx={{
+        backgroundColor: couleurGroupe,
+        color: groupe?.couleurAssociee ? "#fff" : "rgba(0, 0, 0, 0.87)",
+        fontWeight: 600,
+        fontSize: "0.8rem",
+        height: "30px",
+        mt: 0.7,
+        "&:hover": { backgroundColor: couleurGroupe, filter: "brightness(0.92)" },
+        "& .MuiChip-label": {
+          paddingLeft: 1.5,
+          paddingRight: 1.5,
+        },
+      }}
+    />
+  );
+  // Lien vers la liste des députés du groupe (/deputes?groupe=…).
+  const badgeGroupe = groupe ? (
+    <Link href={`/deputes?groupe=${groupe.uid}`} style={{ textDecoration: "none" }} aria-label={`Voir les députés du groupe ${groupe.libelle}`}>
+      {chipGroupe}
+    </Link>
+  ) : (
+    chipGroupe
+  );
 
   const dernierPartisPolitique = sortedMandats.filter(
     (mandat) => mandat.typeOrgane === "PARPOL"
@@ -142,22 +174,7 @@ export default async function InfoPersonelles({
               <InfoDialogIcon category="organe" item="GP" />
             </Box>
           </Typography>
-          <Chip
-              label={derniergroupeParlementaire?.organeRef?.libelle ?? '-'}
-              size="small"
-              sx={{
-                backgroundColor: derniergroupeParlementaire?.organeRef?.couleurAssociee || "#e0e0e0",
-                color: derniergroupeParlementaire?.organeRef?.couleurAssociee ? "#fff" : "rgba(0, 0, 0, 0.87)",
-                fontWeight: 600,
-                fontSize: "0.8rem",
-                height: "30px",
-                mt: 0.7,
-                "& .MuiChip-label": {
-                    paddingLeft: 1.5,
-                    paddingRight: 1.5
-                }
-              }}
-            />
+          {badgeGroupe}
         </div>
 
         <div>

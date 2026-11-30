@@ -19,7 +19,15 @@ export default async function CommissionItem({
       fontWeight="bold"
       {...other}
     >
-      {commission.libelleAbrege || commission.libelle} ({commission.chambre})
+      {commission.libelleAbrege || commission.libelle}
+      {/* Les commissions de l'Assemblée vont de soi ; celles du Sénat, qui
+          portent souvent le même nom, sont signalées. */}
+      {commission.chambre === "SN" ? (
+        <Typography component="span" variant="body2" fontWeight="regular" color="text.secondary">
+          {" "}
+          · Sénat
+        </Typography>
+      ) : null}
     </Typography>
   );
 }

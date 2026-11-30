@@ -11,17 +11,73 @@ function TitleRow() {
   );
 }
 
+/**
+ * Barre de filtres des listes (components/filtres/FiltresListe) : recherche,
+ * pastilles de 40 px, puis la ligne de résultat. Largeurs des pastilles de
+ * chaque onglet, dans l'ordre où elles s'affichent.
+ */
+const PASTILLES: Record<"votes" | "amendements" | "qag", number[]> = {
+  votes: [150, 112, 160, 100], // positions, Solennels, Contre son groupe, Filtres
+  amendements: [135, 135], // sort, ordre
+  qag: [175, 135], // réponse, ordre
+};
+
 function Filters({ variant }: { variant: "votes" | "amendements" | "qag" }) {
   return (
-    <Stack direction={{ xs: "column", [variant === "votes" ? "md" : "sm"]: "row" }} spacing={2} sx={{ mb: variant === "votes" ? 4 : variant === "qag" ? 2 : 3 }}>
-      <Skeleton variant="rounded" height={40} sx={{ flex: 1, minWidth: 0, borderRadius: 5 }} />
-      {variant !== "qag" && (
-        <Stack direction="row" spacing={2}>
-          <Skeleton variant="rounded" height={40} width={variant === "votes" ? 160 : 220} sx={{ maxWidth: "100%", borderRadius: variant === "votes" ? 1 : 5 }} />
-          {variant === "votes" && <Skeleton variant="rounded" width={110} height={40} />}
+    // Même écart avant la liste que dans les onglets : 12 px pour les votes,
+    // 16 px pour les amendements et les questions.
+    <Box sx={{ mb: variant === "votes" ? 1.5 : 2 }}>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) auto" },
+          gap: 1.25,
+          alignItems: "center",
+        }}
+      >
+        <Skeleton variant="rounded" height={40} sx={{ borderRadius: 999 }} />
+        <Stack direction="row" gap={1} sx={{ flexWrap: "wrap" }}>
+          {PASTILLES[variant].map((largeur, index) => (
+            <Skeleton key={index} variant="rounded" width={largeur} height={40} sx={{ borderRadius: 999 }} />
+          ))}
         </Stack>
-      )}
-    </Stack>
+      </Box>
+      {/* Ligne de résultat : « 73 votes · scrutins solennels ». */}
+      <Skeleton width={170} height={21} sx={{ mt: 2 }} />
+    </Box>
+  );
+}
+
+/** Hauteurs (en %) des barres du profil gauche-droite du bandeau de proximité. */
+const SPECTRE = [30, 35, 32, 45, 60, 65, 70, 72, 78, 85, 92];
+
+/** Bandeau replié « Proximité de vote avec les groupes » (votes/ProximiteCard). */
+function ProximiteBandeau() {
+  return (
+    <Box sx={{ border: 1, borderColor: "grey.200", borderRadius: 3, px: 2, py: 1.5, mb: 3 }}>
+      <Stack direction="row" alignItems="center" flexWrap="wrap" useFlexGap gap={1.75}>
+        <Stack direction="row" alignItems="flex-end" sx={{ gap: "3px", height: 34, flexShrink: 0 }}>
+          {SPECTRE.map((hauteur, index) => (
+            <Skeleton key={index} variant="rounded" width={7} height={`${hauteur}%`} sx={{ borderRadius: "2px" }} />
+          ))}
+        </Stack>
+        {/* Autant de lignes que le vrai bandeau : son titre et sa phrase se
+            coupent selon la largeur de la colonne (2 + 3 lignes jusqu'à lg,
+            1 + 2 au-delà). Une ligne de moins décalait toute la liste. */}
+        <Box sx={{ flex: "1 1 260px", minWidth: 0 }}>
+          <Skeleton width="55%" height={19} />
+          <Skeleton width="30%" height={19} sx={{ display: { lg: "none" } }} />
+          <Skeleton width="95%" height={21.3} />
+          <Skeleton width="85%" height={21.3} />
+          <Skeleton width="40%" height={21.3} sx={{ display: { lg: "none" } }} />
+        </Box>
+        <Skeleton
+          variant="rounded"
+          height={29}
+          sx={{ borderRadius: 999, width: { xs: "100%", sm: 150 }, flexShrink: 0 }}
+        />
+      </Stack>
+    </Box>
   );
 }
 
@@ -98,28 +154,38 @@ export function DeputeListSkeleton({ variant, showFilters = true }: {
   const label = { votes: "votes", amendements: "amendements", qag: "questions" }[variant];
   return (
     <SkeletonStatus label={`Chargement des ${label} du député`}>
+      {/* Page entière (chargement de l'onglet) : pour les votes, le bandeau de
+          proximité précède la liste. Rechargement de la liste seule : sans. */}
+      {showFilters && variant === "votes" && <ProximiteBandeau />}
       {showFilters && <Filters variant={variant} />}
-      {variant === "qag" && <PaginationPlaceholder />}
-      <Stack spacing={variant === "qag" ? 0 : 2}>
+      {/* Lignes d'amendements et de questions jointives, comme les vraies. */}
+      <Stack spacing={variant === "votes" ? 2 : 0}>
         {[0, 1, 2, 3].map(index => variant === "votes" ? (
-          <Box key={index} sx={{ border: 1, borderColor: "grey.200", borderRadius: 2, p: 2.5 }}>
-            <Stack direction="row" justifyContent="space-between" spacing={2}>
-              <Skeleton width="45%" height={24} /><Skeleton variant="rounded" width={90} height={24} />
+          // Carte de vote (votes/DeputeVoteCard) : en-tête, titre, puis une
+          // rangée position · résultat · « Détail par groupe ».
+          <Box key={index} sx={{ border: 1, borderColor: "grey.200", borderRadius: "12px", p: 2 }}>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
+              <Skeleton width="45%" height={22} /><Skeleton variant="rounded" width={80} height={24} sx={{ borderRadius: 999 }} />
             </Stack>
-            <Skeleton width="90%" height={28} /><Skeleton width="65%" height={28} />
-            <Stack direction={{ xs: "column", md: "row" }} spacing={3} sx={{ mt: 2 }}>
-              <Skeleton variant="rounded" width={160} height={40} sx={{ maxWidth: "100%" }} />
-              <Box sx={{ flex: 1 }}><Skeleton width="50%" /><Skeleton variant="rounded" height={8} /><Skeleton width="80%" /></Box>
+            <Skeleton width="90%" height={26} sx={{ mt: 0.5 }} /><Skeleton width="60%" height={26} />
+            <Stack direction={{ xs: "column", md: "row" }} spacing={{ xs: 1.5, md: 2.5 }} alignItems={{ md: "center" }} sx={{ mt: 1.5 }}>
+              <Skeleton variant="rounded" width={125} height={34} sx={{ borderRadius: 2, flexShrink: 0 }} />
+              <Box sx={{ flex: 1, width: "100%" }}><Skeleton width="40%" height={18} /><Skeleton variant="rounded" height={6} /><Skeleton width="30%" height={18} /></Box>
+              <Skeleton width={120} height={24} sx={{ flexShrink: 0 }} />
             </Stack>
           </Box>
         ) : (
-          <Stack key={index} direction="row" alignItems="center" spacing={2} sx={{ minHeight: 64, px: 2, borderBottom: 1, borderColor: "divider" }}>
-            <Box sx={{ flex: 1, minWidth: 0 }}><Skeleton width="90%" height={24} /><Skeleton width="65%" height={24} /></Box>
+          // Hauteur d'une ligne repliée (titre sur une ligne) : 55 px pour une
+          // question, 61 px pour un amendement. Au-delà, la liste sautait d'autant
+          // de pixels par ligne à l'arrivée du contenu.
+          <Stack key={index} direction="row" alignItems="center" spacing={2} sx={{ minHeight: variant === "amendements" ? 61 : 55, px: 2, borderBottom: 1, borderColor: "divider" }}>
+            <Box sx={{ flex: 1, minWidth: 0 }}><Skeleton width="70%" height={24} /></Box>
             <Skeleton variant="rounded" width={75} height={24} /><Skeleton variant="circular" width={18} height={18} />
           </Stack>
         ))}
       </Stack>
-      {variant !== "qag" && <PaginationPlaceholder />}
+      {/* Sous la liste pour tous les onglets, comme la vraie pagination. */}
+      <PaginationPlaceholder />
     </SkeletonStatus>
   );
 }
@@ -127,7 +193,7 @@ export function DeputeListSkeleton({ variant, showFilters = true }: {
 export function DeputeDetailSkeleton() {
   return (
     <SkeletonStatus label="Chargement du détail quotidien du député">
-      <Container maxWidth="lg" sx={{ py: 4 }}>
+      <Box sx={{ pb: 4 }}>
         <Skeleton width="65%" height={40} /><Skeleton width="95%" sx={{ mt: 1, mb: 3 }} />
         <Stack direction="row" justifyContent="space-between" spacing={2} sx={{ mb: 2 }}>
           <Skeleton width="45%" /><Skeleton variant="rounded" width={200} height={36} />
@@ -141,7 +207,7 @@ export function DeputeDetailSkeleton() {
             ))}
           </Box>
         </Box>
-      </Container>
+      </Box>
     </SkeletonStatus>
   );
 }

@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import React from "react";
 import type { Metadata } from "next";
 
@@ -14,6 +14,8 @@ import { getAmendementCount, getScrutinCount } from "@/data/getDossierCounts";
 import { getDossierEnrichment } from "@/data/mongo/getDossierEnrichment";
 import { isThemeSlug } from "@/data/themes";
 import { SITE_URL } from "@/lib/site";
+import { FAMILLES_DOSSIERS } from "@/lib/famillesDossiers";
+import { organeDuDossier } from "@/data/mongo/controleAN";
 import { openGraphPage } from "@/lib/metadata";
 import { alternateRss } from "@/lib/rss";
 import { TabNavigationProvider, TabNavigationContent } from "@/components/navigation/TabNavigation";
@@ -71,6 +73,14 @@ export default async function Dossier({
   }
   const { libelleProcedure, titre, theme, actesLegislatifs, codeProcedure } =
     dossier;
+
+  // Commission d'enquête, mission d'information : le dossier ne contient
+  // guère que le rapport. La page de l'organe le donne, avec les réunions et
+  // la composition.
+  if (codeProcedure && FAMILLES_DOSSIERS.controle.includes(codeProcedure)) {
+    const organe = await organeDuDossier(id);
+    if (organe) redirect(`/controle/${organe}`);
+  }
 
   const {
     tableDebats = true,

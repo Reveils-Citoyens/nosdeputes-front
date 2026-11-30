@@ -51,12 +51,19 @@ const TYPES_PDF = new Set(["ACIN", "AVCE", "ETDI", "LETT"]);
 /**
  * Adresses possibles du texte officiel, la plus probable d'abord. Le site
  * publie selon le type une version HTML, un PDF, ou les deux — et certains
- * avis en plusieurs tomes seulement : aucune règle fixe ne couvre tous les cas.
+ * documents en plusieurs tomes seulement (avis, rapports d'enquête :
+ * RAPPANR5L17B3054-t1, ou RAPPANR5L17B1200-tI pour les plus anciens), le
+ * premier tome portant le rapport lui-même. Aucune
+ * règle fixe ne couvre tous les cas. `pdf` : le PDF d'abord, pour un document
+ * qu'on lit en entier.
  */
-export function formatsTexte(documentUid: string): string[] {
-  const html = `${AN}/dyn/opendata/${documentUid}.html`;
-  const pdf = `${AN}/dyn/opendata/${documentUid}.pdf`;
-  return TYPES_PDF.has(documentUid.slice(0, 4)) || /TAP\d/.test(documentUid) ? [pdf, html] : [html, pdf];
+export function formatsTexte(documentUid: string, { pdf: pdfDabord = false }: { pdf?: boolean } = {}): string[] {
+  const adresses = (uid: string) => {
+    const html = `${AN}/dyn/opendata/${uid}.html`;
+    const pdf = `${AN}/dyn/opendata/${uid}.pdf`;
+    return pdfDabord || TYPES_PDF.has(documentUid.slice(0, 4)) || /TAP\d/.test(documentUid) ? [pdf, html] : [html, pdf];
+  };
+  return [...adresses(documentUid), ...adresses(`${documentUid}-t1`), ...adresses(`${documentUid}-tI`)];
 }
 
 /**
@@ -67,8 +74,9 @@ export function formatsTexte(documentUid: string): string[] {
  * existe sur le site de l'Assemblée et y redirige (repli : la page du
  * dossier). Un lien direct mènerait parfois à une page d'erreur.
  */
-export function urlTexte(documentUid: string | null | undefined): string | null {
-  return documentUid && UID_TEXTE.test(documentUid) ? `/source/texte/${documentUid}` : null;
+export function urlTexte(documentUid: string | null | undefined, { pdf = false }: { pdf?: boolean } = {}): string | null {
+  if (!documentUid || !UID_TEXTE.test(documentUid)) return null;
+  return `/source/texte/${documentUid}${pdf ? "?format=pdf" : ""}`;
 }
 
 /**

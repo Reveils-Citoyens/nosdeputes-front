@@ -3,51 +3,87 @@ import { Box, Container, Skeleton, Stack } from "@mui/material";
 import TopLoadingBar from "@/components/TopLoadingBar";
 import SkeletonStatus from "./SkeletonStatus";
 
-function GroupAccordionSkeleton({ deputeCount = 6 }: { deputeCount?: number }) {
+/** Nombre de lignes de la liste par groupe (12 groupes et les membres du Gouvernement). */
+const LIGNES_GROUPES = 13;
+
+/** Carte grise de la barre latérale (FilterContainer, carte « Groupes politiques »). */
+const carte = { bgcolor: "grey.100", borderRadius: "16px", px: 2, pt: 1.5 } as const;
+
+/**
+ * Les deux colonnes de /deputes, aux dimensions de la page : barre latérale
+ * (filtre, carte des groupes) et liste repliée par groupe. Rendu par le
+ * chargement de la route et par l'attente des données dans la page : les deux
+ * étapes, et la page elle-même, ont la même géométrie.
+ */
+export function DeputesSkeletonColonnes() {
   return (
-    <Box
-      sx={{
-        bgcolor: "white",
-        border: "1px solid",
-        borderColor: "grey.200",
-        borderRadius: "8px",
-        mb: 1,
-        p: 2,
-      }}
-    >
-      <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 2 }}>
-        <Skeleton variant="circular" width={20} height={20} />
-        <Skeleton variant="text" width={280} sx={{ fontSize: "1rem" }} />
+    <>
+      {/* Barre latérale */}
+      <Stack spacing={3} useFlexGap flex={2}>
+        {/* « Filtrer », les menus département et groupe (components/FilterContainer). */}
+        <Box sx={{ ...carte, pb: 3 }}>
+          <Skeleton width={60} height={24} sx={{ mb: 2 }} />
+          {/* Menus petits (40 px), comme ceux de /dossiers. */}
+          <Stack spacing={2}>
+            <Skeleton variant="rounded" height={40} sx={{ bgcolor: "white" }} />
+            <Skeleton variant="rounded" height={40} sx={{ bgcolor: "white" }} />
+          </Stack>
+        </Box>
+        {/* « Groupes politiques » (app/deputes/DeputesFilter). */}
+        <Box sx={{ ...carte, pb: 2, display: "grid", gap: 1 }}>
+          <Skeleton width="60%" height={24} />
+          <Box sx={{ height: 43 }}>
+            <Skeleton width="100%" height={21} />
+            <Skeleton width="55%" height={21} />
+          </Box>
+          <Skeleton variant="rounded" height={36} sx={{ borderRadius: 2 }} />
+          <Skeleton width="50%" height={24} sx={{ mt: 0.5 }} />
+        </Box>
       </Stack>
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
-          gap: 1.5,
-        }}
-      >
-        {Array.from({ length: deputeCount }).map((_, i) => (
-          <Stack
-            key={i}
-            direction="row"
-            spacing={1.5}
-            alignItems="center"
+
+      {/* Liste (app/deputes/DeputesView) */}
+      <Stack spacing={3} flex={5} sx={{ minWidth: 0 }}>
+        <Box>
+          <Skeleton width={180} height={34} />
+          {/* Sous-titre : une ligne sur ordinateur, deux sur téléphone. */}
+          <Box sx={{ height: { xs: 48, sm: 24 } }}>
+            <Skeleton width="70%" height={24} />
+          </Box>
+          {/* Barre de recherche et classement : même grille que
+              components/filtres/FiltresListe (BarreFiltres), la pastille sous
+              la recherche sur téléphone. */}
+          <Box
             sx={{
-              p: 1.5,
-              border: "1px solid",
-              borderColor: "grey.100",
-              borderRadius: "10px",
+              mt: 2,
+              display: "grid",
+              gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) auto" },
+              gap: 1.25,
+              alignItems: "center",
             }}
           >
-            <Skeleton variant="circular" width={40} height={40} />
-            <Box sx={{ flex: 1 }}>
-              <Skeleton variant="text" width="70%" sx={{ fontSize: "0.9rem" }} />
-              <Skeleton variant="text" width="50%" sx={{ fontSize: "0.75rem" }} />
-            </Box>
-          </Stack>
-        ))}
-      </Box>
-    </Box>
+            <Skeleton variant="rounded" height={40} sx={{ borderRadius: 999 }} />
+            <Skeleton variant="rounded" width={173} height={40} sx={{ borderRadius: 999 }} />
+          </Box>
+          <Box sx={{ mt: 2 }}>
+            {Array.from({ length: LIGNES_GROUPES }, (_, index) => (
+              // Ligne repliée d'un groupe : 48 px, 72 sur téléphone où le nom
+              // passe sur deux lignes.
+              <Stack
+                key={index}
+                direction="row"
+                alignItems="center"
+                spacing={1.5}
+                sx={{ height: { xs: 72, sm: 48 }, px: 1.5 }}
+              >
+                <Skeleton variant="circular" width={10} height={10} sx={{ flexShrink: 0 }} />
+                <Skeleton height={22} sx={{ width: `${45 + ((index * 17) % 30)}%` }} />
+                <Skeleton variant="circular" width={18} height={18} sx={{ ml: "auto !important", flexShrink: 0 }} />
+              </Stack>
+            ))}
+          </Box>
+        </Box>
+      </Stack>
+    </>
   );
 }
 
@@ -55,40 +91,9 @@ export default function DeputesLoading() {
   return (
     <SkeletonStatus label="Chargement des députés">
       <TopLoadingBar />
-
-      <Container
-        sx={{
-          pt: 3,
-          display: "flex",
-          flexDirection: { xs: "column", md: "row" },
-          gap: 5,
-        }}
-      >
-        {/* Sidebar filtres (squelette) */}
-        <Stack spacing={2} sx={{ flex: { xs: "unset", md: "0 0 280px" } }}>
-          <Skeleton variant="text" width={120} sx={{ fontSize: "1rem" }} />
-          <Skeleton variant="rounded" height={42} />
-          <Skeleton variant="rounded" height={42} />
-          <Skeleton variant="rounded" height={42} />
-          <Skeleton variant="rounded" height={42} />
-        </Stack>
-
-        {/* Liste des députés groupés */}
-        <Stack spacing={1} sx={{ flex: 1, minWidth: 0 }}>
-          <Stack
-            direction="row"
-            alignItems="center"
-            spacing={2}
-            useFlexGap
-            sx={{ mb: 1, flexWrap: "wrap" }}
-          >
-            <Skeleton variant="rounded" width={220} height={36} />
-            <Skeleton variant="rounded" width={140} height={36} />
-          </Stack>
-          <GroupAccordionSkeleton deputeCount={8} />
-          <GroupAccordionSkeleton deputeCount={6} />
-          <GroupAccordionSkeleton deputeCount={4} />
-        </Stack>
+      {/* Même conteneur que app/deputes/page.tsx. */}
+      <Container sx={{ pt: 3, display: "flex", flexDirection: { xs: "column", md: "row" }, gap: 5 }}>
+        <DeputesSkeletonColonnes />
       </Container>
     </SkeletonStatus>
   );

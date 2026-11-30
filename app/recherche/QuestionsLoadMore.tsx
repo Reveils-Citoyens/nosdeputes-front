@@ -5,6 +5,7 @@ import { Box, Button, CircularProgress, Stack } from "@mui/material";
 import { ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
 import { useSearchParams } from "next/navigation";
 import SearchQuestionCard from "./SearchQuestionCard";
+import { useVideosQuestions } from "@/components/useVideosQuestions";
 import type { FamilleQuestions, QuestionSearchResult } from "@/data/mongo/searchQuestion";
 import { trackEvent } from "@/lib/umami";
 
@@ -80,6 +81,8 @@ export default function QuestionsLoadMore({
     }
   };
 
+  const videoDe = useVideosQuestions(items.map((q) => q.uid));
+
   if (remaining === 0 && items.length === 0) return null;
 
   return (
@@ -87,7 +90,7 @@ export default function QuestionsLoadMore({
       {items.length > 0 && (
         <Stack spacing={0}>
           {items.map((q) => (
-            <SearchQuestionCard key={q.uid} question={q} />
+            <SearchQuestionCard key={q.uid} question={q} video={videoDe(q.uid)} />
           ))}
         </Stack>
       )}

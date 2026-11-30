@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Box, Chip, Stack, Typography } from "@mui/material";
+import { Box, Chip, Skeleton, Stack, Typography } from "@mui/material";
 import {
   ExpandMore as ExpandMoreIcon,
   AccessTime as AccessTimeIcon,
@@ -13,6 +13,7 @@ import {
   CHAMBRE_LABELS,
   EtapeLegislative,
 } from "@/data/processusLegislatif";
+import { Masque } from "@/components/Masque";
 
 /**
  * Libellé en capitales : sans jambages, il paraît haut dans la chip. Un
@@ -23,13 +24,16 @@ const LIBELLE_CENTRE = { pt: "1px" } as const;
 export default function EtapeCard({
   etape,
   ligne = true,
+  chargement = false,
 }: {
   etape: EtapeLegislative;
   /** Trait vers l'étape suivante ; absent quand il franchirait le bord d'une zone de lecture. */
   ligne?: boolean;
+  /** Squelette de chargement : même carte, textes masqués, sans interaction. */
+  chargement?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
-  const chambreColor = CHAMBRE_COLORS[etape.chambre];
+  const chambreColor = chargement ? "#e0e0e0" : CHAMBRE_COLORS[etape.chambre];
   const chambreLabel = CHAMBRE_LABELS[etape.chambre];
 
   return (
@@ -43,6 +47,9 @@ export default function EtapeCard({
           flexShrink: 0,
         }}
       >
+        {chargement ? (
+          <Skeleton variant="circular" width={48} height={48} sx={{ flexShrink: 0 }} />
+        ) : (
         <Box
           sx={{
             width: 48,
@@ -61,6 +68,7 @@ export default function EtapeCard({
         >
           {etape.numero}
         </Box>
+        )}
         {ligne ? (
           <Box
             sx={{
@@ -77,6 +85,8 @@ export default function EtapeCard({
       {/* Colonne droite : contenu */}
       <Box
         component="button"
+        disabled={chargement}
+        tabIndex={chargement ? -1 : undefined}
         onClick={() => setOpen((v) => !v)}
         sx={{
           flex: 1,
@@ -87,7 +97,7 @@ export default function EtapeCard({
           borderRadius: "16px",
           p: { xs: 2, md: 3 },
           mb: 3,
-          cursor: "pointer",
+          cursor: chargement ? "default" : "pointer",
           transition: "border-color 0.2s, box-shadow 0.2s",
           boxShadow: open ? "0 4px 16px rgba(0,0,0,0.06)" : "none",
           "&:hover": { borderColor: chambreColor },
@@ -95,7 +105,9 @@ export default function EtapeCard({
           font: "inherit",
         }}
       >
-        <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" sx={{ mb: 1 }}>
+        <Box sx={{ mb: 1 }}>
+        <Masque actif={chargement}>
+        <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap">
           <Chip
             label={chambreLabel}
             size="small"
@@ -136,14 +148,22 @@ export default function EtapeCard({
             </Stack>
           )}
         </Stack>
+        </Masque>
+        </Box>
 
-        <Typography variant="h6" fontWeight="bold" sx={{ mb: 1, color: "#1A1A1B" }}>
-          {etape.titre}
-        </Typography>
+        <Box sx={{ mb: 1 }}>
+          <Masque actif={chargement}>
+            <Typography variant="h6" fontWeight="bold" sx={{ color: "#1A1A1B" }}>
+              {etape.titre}
+            </Typography>
+          </Masque>
+        </Box>
 
-        <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
-          <TermifiedText text={etape.resume} />
-        </Typography>
+        <Masque actif={chargement}>
+          <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
+            <TermifiedText text={etape.resume} />
+          </Typography>
+        </Masque>
 
         {/* Section dépliable */}
         <Box
