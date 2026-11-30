@@ -40,6 +40,36 @@ export type DossierAct = {
 
 export const DOSSIER_SPECIFIC_COMMISSION_TYPES = new Set(["CNPS", "COMNL"]);
 
+/**
+ * Point d'ordre du jour sans débat : nomination d'un rapporteur (au fond, pour
+ * avis, d'information), du bureau, d'un membre de mission. Type fourni par
+ * l'Assemblée (`typePointODJ`).
+ */
+export function estPointDeNomination(type: string | null | undefined): boolean {
+  return /^nomination/i.test((type ?? "").trim());
+}
+
+/**
+ * Réunions dont tous les points d'ordre du jour citant le dossier sont des
+ * nominations. Leur compte rendu ne porte pas sur le texte : la nomination se
+ * fait sans débat et n'y figure, au plus, qu'en une phrase. Vérifié sur la
+ * 17e législature : 393 réunions de ce cas avec compte rendu, aucune ne
+ * débat du texte. Le dossier ne les affiche donc pas ; la nomination reste
+ * dans sa chronologie.
+ *
+ * `points` : les points qui citent le dossier, avec leur réunion et leur type.
+ */
+export function reunionsDeNominationSeule(
+  points: { reunionUid: string | null | undefined; type: string | null | undefined }[]
+): Set<string> {
+  const parReunion = new Map<string, boolean>();
+  for (const { reunionUid, type } of points) {
+    if (!reunionUid) continue;
+    parReunion.set(reunionUid, (parReunion.get(reunionUid) ?? true) && estPointDeNomination(type));
+  }
+  return new Set([...parReunion].filter(([, seule]) => seule).map(([uid]) => uid));
+}
+
 // Cache uniquement les réponses HTTP réussies, pas une liste agrégée qui
 // pourrait être incomplète après une panne. Fraîcheur bornée à une minute.
 const metadataFetchOptions = { next: { revalidate: 60 } };
@@ -177,7 +207,9 @@ export function getLectureLabel(
  * attribuer une réunion au bon texte.
  */
 async function getCommissionFallbackMeta(
-  acts: DossierAct[]
+  acts: DossierAct[],
+  /** Réunions à écarter (nominations seules). */
+  exclues: Set<string> = new Set()
 ): Promise<DebateMeta[]> {
   const apiUrl = process.env.NEXT_PUBLIC_TRICOTEUSES_API_URL;
   const commissionActs = acts.filter(isCommissionAct);
@@ -187,7 +219,7 @@ async function getCommissionFallbackMeta(
   const dedicatedOrganeUids = new Set<string>();
 
   for (const act of commissionActs) {
-    if (act.reunionRefUid) directReunionUids.add(act.reunionRefUid);
+    if (act.reunionRefUid && !exclues.has(act.reunionRefUid)) directReunionUids.add(act.reunionRefUid);
 
     const organeUid = act.organeRefUid ?? act.organeRef?.uid;
     if (!organeUid) continue;
@@ -225,7 +257,7 @@ async function getCommissionFallbackMeta(
     if (!response.ok) return [];
     const body = (await response.json()) as { data?: AgendaWithDebates[] };
     return (body.data ?? [])
-      .filter((agenda) => agenda.xsiType === "reunionCommission_type")
+      .filter((agenda) => agenda.xsiType === "reunionCommission_type" && !exclues.has(agenda.uid ?? ""))
       .flatMap((agenda) =>
         debatesFromAgenda(
           agenda,
@@ -262,7 +294,9 @@ export async function getDebatsUnCached(
         metadataFetchOptions
       );
       if (!rep.ok) throw new Error(`points_odj: HTTP ${rep.status}`);
-      return await rep.json() as { data?: { agendaRef?: AgendaWithDebates }[] };
+      return await rep.json() as {
+        data?: { agendaRef?: AgendaWithDebates; agendaRefUid?: string | null; typePointOdj?: string | null }[];
+      };
     })();
     const actsPromise = (async (): Promise<DossierAct[]> => {
       try {
@@ -287,10 +321,18 @@ export async function getDebatsUnCached(
     })();
     const [pointsOdj, dossierActs] = await Promise.all([pointsPromise, actsPromise]);
 
+    // Réunions où le dossier n'est cité que pour une nomination de rapporteur.
+    const nominationsSeules = reunionsDeNominationSeule(
+      (pointsOdj.data ?? []).map((point) => ({
+        reunionUid: point.agendaRefUid ?? point.agendaRef?.uid,
+        type: point.typePointOdj,
+      }))
+    );
+
     // Source principale : rattachement explicite du point d'ordre du jour.
     const pointOdjMeta = (pointsOdj.data ?? []).flatMap((point) => {
       const agenda = point.agendaRef;
-      if (!agenda) return [];
+      if (!agenda || nominationsSeules.has(agenda.uid ?? point.agendaRefUid ?? "")) return [];
       const debateType: DebateType =
         agenda.xsiType === "seance_type" ? "seance" : "commission";
       return debatesFromAgenda(
@@ -305,7 +347,7 @@ export async function getDebatsUnCached(
     // trouvés par la source principale.
     let fallbackMeta: DebateMeta[] = [];
     try {
-      fallbackMeta = await getCommissionFallbackMeta(dossierActs);
+      fallbackMeta = await getCommissionFallbackMeta(dossierActs, nominationsSeules);
     } catch (error) {
       console.warn(
         "getDebats: échec du fallback des réunions de commission",

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getDebatsUnCached } from "./getDebats";
+import { getDebatsUnCached, estPointDeNomination, reunionsDeNominationSeule } from "./getDebats";
 
 function response(data: unknown, ok = true): Response {
   return {
@@ -330,3 +330,25 @@ describe("getDebatsUnCached", () => {
     });
   });
 });
+
+describe("reunionsDeNominationSeule", () => {
+  it("écarte une réunion où le dossier n'est cité que pour une nomination", () => {
+    const exclues = reunionsDeNominationSeule([
+      { reunionUid: "R1", type: "Nomination rapporteur" },
+      { reunionUid: "R2", type: "Nomination rapporteur pour avis" },
+      { reunionUid: "R3", type: "Nomination rapporteur" },
+      { reunionUid: "R3", type: "Examen" },
+      { reunionUid: "R4", type: "Amendements (Art. 88)" },
+      { reunionUid: "R5", type: null },
+    ]);
+    expect([...exclues].sort()).toEqual(["R1", "R2"]);
+  });
+
+  it("reconnaît les types de nomination", () => {
+    expect(estPointDeNomination("Nomination rapporteur d'information")).toBe(true);
+    expect(estPointDeNomination("Nomination bureau")).toBe(true);
+    expect(estPointDeNomination("Examen")).toBe(false);
+    expect(estPointDeNomination(undefined)).toBe(false);
+  });
+});
+

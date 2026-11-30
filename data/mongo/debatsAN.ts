@@ -3,6 +3,7 @@ import { getParlementDb } from "@/lib/mongodb";
 import { fetchTricoteuses } from "@/lib/fetchTricoteuses";
 import {
   DOSSIER_SPECIFIC_COMMISSION_TYPES,
+  reunionsDeNominationSeule,
   debatesFromAgenda,
   getLectureLabel,
   isCommissionAct,
@@ -144,8 +145,20 @@ export async function getDebatsAN(dossierUid: string): Promise<ReturnedDebat[] |
     ),
   ];
   const projection = { _id: 0, uid: 1, "@xsi:type": 1, cycleDeVie: 1, timeStampDebut: 1, organeReuniRef: 1, compteRenduRef: 1 };
-  const [parOdj, parActes, parOrganes] = await Promise.all([
-    db.collection("reunions").find({ "ODJ.pointsODJ.pointODJ.dossiersLegislatifsRefs.dossierRef": dossierUid }, { projection }).toArray(),
+  const [parOdjBrut, parActesBrut, parOrganesBrut] = await Promise.all([
+    db
+      .collection("reunions")
+      .find(
+        { "ODJ.pointsODJ.pointODJ.dossiersLegislatifsRefs.dossierRef": dossierUid },
+        {
+          projection: {
+            ...projection,
+            "ODJ.pointsODJ.pointODJ.typePointODJ": 1,
+            "ODJ.pointsODJ.pointODJ.dossiersLegislatifsRefs": 1,
+          },
+        }
+      )
+      .toArray(),
     reunionsActes.length
       ? db.collection("reunions").find({ uid: { $in: reunionsActes } }, { projection }).toArray()
       : Promise.resolve([]),
@@ -153,6 +166,22 @@ export async function getDebatsAN(dossierUid: string): Promise<ReturnedDebat[] |
       ? db.collection("reunions").find({ organeReuniRef: { $in: organesDedies } }, { projection }).toArray()
       : Promise.resolve([]),
   ]);
+
+  // Réunions où le dossier n'est cité que pour une nomination de rapporteur :
+  // écartées, qu'on les trouve par l'ordre du jour, un acte ou l'organe.
+  const nominationsSeules = reunionsDeNominationSeule(
+    parOdjBrut.flatMap((reunion) =>
+      [objet(objet(reunion.ODJ).pointsODJ).pointODJ]
+        .flat()
+        .map(objet)
+        .filter((point) => [objet(point.dossiersLegislatifsRefs).dossierRef].flat().includes(dossierUid))
+        .map((point) => ({ reunionUid: reunion.uid as string, type: valeur(point.typePointODJ) }))
+    )
+  );
+  const retenue = (reunion: Brut) => !nominationsSeules.has(reunion.uid as string);
+  const parOdj = (parOdjBrut as Brut[]).filter(retenue);
+  const parActes = (parActesBrut as Brut[]).filter(retenue);
+  const parOrganes = (parOrganesBrut as Brut[]).filter(retenue);
 
   // Comptes rendus de toutes ces réunions, avec la taille de leur contenu
   // (calculée par la base, sans transférer le texte).
