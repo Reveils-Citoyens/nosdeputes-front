@@ -126,14 +126,14 @@ describe("Feedback immédiat de navigation", () => {
     expect(html).toContain('role="combobox"');
     expect(html).toContain("Bienvenue sur le nouveau site NosDéputés.fr");
   });
-  it("le skeleton À propos garde la typographie réelle et dessine les cartes au lieu de blocs pleins", () => {
+  it("le chargement de À propos montre la page elle-même, statique, sans ébauche", () => {
     const html = renderToStaticMarkup(<AboutPageSkeleton />);
+    expect(html).toContain('aria-label="Chargement de À propos"');
     expect(html).toContain("MuiTypography-h2");
     expect(html).toContain("NosDéputés.fr est un site transpartisan");
-    for (const title of ["Notre Histoire", "Ce qui nous unit", "Neutralité", "Transparence", "Open Source"]) expect(html).toContain(title);
-    expect(html).toContain("MuiSkeleton-circular");
-    expect(html).not.toContain("height:240px");
-    expect(html).not.toContain("font-size:2rem;");
+    for (const title of ["Notre Histoire", "Ce qui nous unit", "Neutralité", "Transparence", "Open Source", "Notre ambition", "Vous pouvez aussi contribuer"]) expect(html).toContain(title);
+    // Toutes les sections, avec leurs vraies dimensions : pas de bloc gris.
+    expect(html).not.toContain("MuiSkeleton");
   });
   it("garde le contenu réel au repos et après la transition", () => {
     expect(render()).toContain("Ancienne page");

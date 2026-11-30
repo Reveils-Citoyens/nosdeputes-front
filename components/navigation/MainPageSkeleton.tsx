@@ -6,15 +6,9 @@ import DeputesPageSkeleton from "./DeputesPageSkeleton";
 import DossiersPageSkeleton from "./DossiersPageSkeleton";
 import ComprendrePageSkeleton from "./ComprendrePageSkeleton";
 import type { MainNavigationPath } from "./pageNavigationTarget";
-import AboutHeader from "@/components/about/AboutHeader";
+import AboutContenu from "@/components/about/AboutContenu";
 import { Masque } from "@/components/Masque";
 import { THEME_GROUPS } from "@/data/themeGroups";
-
-function TextLines({ widths = ["100%", "96%", "84%"] }: { widths?: string[] }) {
-  return <Stack spacing={1}>
-    {widths.map((width, index) => <Skeleton key={index} variant="rounded" animation="wave" height={10} width={width} sx={{ bgcolor: "rgba(23,27,30,0.06)", borderRadius: 1 }} />)}
-  </Stack>;
-}
 
 /** Domaines de la page : leur nombre et la phrase d'introduction sont statiques. */
 const NOMBRE_DOMAINES = Object.keys(THEME_GROUPS).length;
@@ -65,28 +59,14 @@ export function ThemesPageSkeleton() {
   </SkeletonStatus>;
 }
 
+/**
+ * Chargement de /about : la page est statique, on montre directement son
+ * contenu. Mêmes dimensions que la page, donc aucun saut.
+ */
 export function AboutPageSkeleton() {
   return <SkeletonStatus label="Chargement de À propos">
     <TopLoadingBar />
-    <Container maxWidth="lg" sx={{ py: 6 }}>
-      <AboutHeader />
-      <Box sx={{ p: 4, mb: 6, bgcolor: "grey.50", borderRadius: 2 }}>
-        <Typography variant="h4" fontWeight="bold" sx={{ mb: 3 }}>Notre Histoire</Typography>
-        <TextLines widths={["100%", "97%", "88%", "94%", "65%"]} />
-      </Box>
-      <Typography variant="h4" fontWeight="bold" textAlign="center" sx={{ mb: 4 }}>Ce qui nous unit</Typography>
-      <Stack direction={{ xs: "column", md: "row" }} spacing={4} sx={{ mb: 8 }}>
-        {["Neutralité", "Transparence", "Open Source"].map(title => <Box key={title} sx={{ flex: 1, minWidth: 0, p: 3, bgcolor: "grey.50", border: "1px solid", borderColor: "grey.200", borderRadius: 1 }}>
-          <Skeleton variant="circular" animation="wave" width={56} height={56} sx={{ mx: "auto", mb: 2, bgcolor: "rgba(23,27,30,0.06)" }} />
-          <Typography variant="h6" fontWeight="bold" textAlign="center" sx={{ mb: 3 }}>{title}</Typography>
-          <TextLines widths={["100%", "95%", "88%", "68%"]} />
-        </Box>)}
-      </Stack>
-      <Box sx={{ borderTop: "1px solid", borderColor: "grey.200", pt: 6, mb: 8 }}>
-        <Typography variant="h4" fontWeight="bold" sx={{ mb: 3 }}>Notre ambition</Typography>
-        <Box sx={{ maxWidth: 600 }}><TextLines widths={["100%", "94%", "76%"]} /></Box>
-      </Box>
-    </Container>
+    <AboutContenu />
   </SkeletonStatus>;
 }
 
