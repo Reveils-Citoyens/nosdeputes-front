@@ -123,10 +123,12 @@ describe("searchInterventions", () => {
       dossierHref: "/17/dossier/DLR5L17N54776",
       href: "/17/dossier/DLR5L17N54776/debat/CRSANR5L17S2026O1N1",
     });
+    // Réunion d'une mission : sa page de contrôle, pas son dossier (qui ne
+    // contient guère que le rapport), et le compte rendu sur cette page.
     expect(mission).toMatchObject({
       dossierTitre: "Mission sur l'eau",
-      dossierHref: "/17/dossier/DLR5L17N1",
-      href: "/17/dossier/DLR5L17N1/comptes-rendus/CRCANR5L17S2026PO1N1",
+      dossierHref: "/controle/PO1",
+      href: "/controle/PO1/comptes-rendus/CRCANR5L17S2026PO1N1",
     });
     expect(orphelin).toMatchObject({ dossierTitre: null, dossierHref: null, href: null });
   });

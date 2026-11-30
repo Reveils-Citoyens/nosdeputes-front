@@ -23,6 +23,14 @@ contrôle ne garantit ni l'exhaustivité des exports ni leur validité métier.
   Sans clé Resend, elles sont seulement journalisées.
 - Deux exécutions de ce workflow ne peuvent pas écrire simultanément en base.
 
+Après `ND.py`, `scripts/indexer_interventions.mjs` découpe les comptes rendus en
+une collection `interventions` (une prise de parole par document), où la
+recherche dans les débats interroge l'index Atlas Search `interventions_search`
+(créé par `scripts/creer_index_recherche_interventions.mjs`). Seuls les comptes
+rendus modifiés sont retraités. L'API Tricoteuses fournit les débats que la base
+ne contient pas encore (transcriptions provisoires des derniers jours) et sert de
+repli si l'index est indisponible.
+
 Tests hors ligne : `python -m unittest scripts.test_verifier_sources_import`.
 Avant de changer `TRICOTEUSES_COMMIT`, tester le téléchargement et la
 réorganisation dans un répertoire temporaire, puis la validation des fichiers,

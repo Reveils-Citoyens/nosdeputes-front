@@ -3,10 +3,13 @@ import { unique } from "@/utils/unique";
 import { cacheTricoteuses } from "./cacheTricoteuses";
 import { fetchTricoteuses } from "@/lib/fetchTricoteuses";
 import { urlCompteRendu } from "@/lib/sourcesAN";
+import { TYPES_CONTROLE } from "@/data/mongo/controleAN";
 
 /**
- * Recherche plein-texte dans le verbatim des débats (séance + commission),
- * via l'API Tricoteuses (`/interventions?search=`), filtrée AN.
+ * Recherche plein-texte dans le verbatim des débats (séance + commission) :
+ * notre base (collection `interventions`, data/mongo/searchInterventionsMongo.ts)
+ * d'abord, l'API Tricoteuses (`/interventions?search=`) en complément pour les
+ * débats qu'elle seule connaît encore, et en repli.
  *
  * Chaque résultat est ensuite enrichi d'un lien profond (`href`) vers la bonne
  * page dossier, en résolvant le dossier de deux manières :
@@ -235,7 +238,43 @@ async function enrichWithHref(
       ])
     );
 
+    // Commissions d'enquête et missions d'information : leurs réunions ont leur
+    // page (/controle/…), plus utile que leur dossier, qui ne contient guère
+    // que le rapport. L'organe se lit dans l'identifiant du compte rendu de
+    // commission (« CRCANR5L17S2026PO878304N042 »), sinon dans la réunion.
+    const organeDe = (i: BaseResult) =>
+      (i.debatRefUid?.startsWith("CRC") ? i.debatRefUid.match(/PO\d+/)?.[0] : undefined) ??
+      (i.reunionRefUid ? reuToOrg.get(i.reunionRefUid) : undefined) ??
+      null;
+    const organesCandidats = unique(items.map(organeDe).filter(Boolean)) as string[];
+    const organesControle = new Map<string, string>(
+      organesCandidats.length
+        ? (
+            await db
+              .collection("organes")
+              .find(
+                { uid: { $in: organesCandidats }, codeType: { $in: Object.keys(TYPES_CONTROLE) } },
+                { projection: { _id: 0, uid: 1, libelle: 1 } }
+              )
+              .toArray()
+          ).map((o: any) => [o.uid, o.libelle])
+        : []
+    );
+
     const resultats: DebatSearchResult[] = items.map((i) => {
+      const organeControle = organeDe(i);
+      if (organeControle && organesControle.has(organeControle) && i.debatRefUid) {
+        return {
+          ...i,
+          dossierUid: null,
+          dossierTitre: organesControle.get(organeControle) ?? null,
+          dossierHref: `/controle/${organeControle}`,
+          href: avecAncre(`/controle/${organeControle}/comptes-rendus/${i.debatRefUid}`, i.ordreAbsoluSeance),
+          deputeSlug: i.acteurRefUid ? acteurToSlug.get(i.acteurRefUid) ?? null : null,
+          contexte: null,
+          lienOfficiel: null,
+        };
+      }
       let info: DossierInfo | null = null;
       const dossierUid = dossierParIntervention.get(i.uid);
       if (dossierUid && directMap.has(dossierUid)) {
@@ -280,7 +319,8 @@ async function enrichWithHref(
  * lieu et le sujet de la réunion, et le compte rendu officiel.
  */
 async function completerSansDossier(resultats: DebatSearchResult[]): Promise<DebatSearchResult[]> {
-  const aCompleter = resultats.filter((r) => !r.dossierUid && r.debatRefUid && r.type);
+  // Sans dossier ni lien : une réunion de contrôle a déjà le sien (/controle/…).
+  const aCompleter = resultats.filter((r) => !r.dossierUid && !r.href && r.debatRefUid && r.type);
   if (aCompleter.length === 0) return resultats;
   try {
     const { resumerDebats } = await import("@/data/mongo/interventionsActeurAN");
@@ -315,7 +355,7 @@ async function completerSansDossier(resultats: DebatSearchResult[]): Promise<Deb
     });
   } catch (erreur) {
     console.error("[searchInterventions] résolution des débats sans dossier :", erreur);
-    return resultats.map((r) => (r.dossierUid ? r : { ...r, lienOfficiel: urlCompteRendu(r.debatRefUid) }));
+    return resultats.map((r) => (r.dossierUid || r.href ? r : { ...r, lienOfficiel: urlCompteRendu(r.debatRefUid) }));
   }
 }
 
@@ -346,20 +386,47 @@ export function requeteDebats(query: string): string {
   return `"${q}"`;
 }
 
-export async function searchInterventions(
-  query: string,
-  options: {
-    page?: number;
-    perPage?: number;
-    /** « date » : les plus récentes d'abord (alertes) ; sinon, pertinence. */
-    tri?: "date";
-  } = {}
-): Promise<{ items: DebatSearchResult[]; total: number }> {
-  const q = query.trim();
-  if (q.length < 5) return { items: [], total: 0 };
+type OptionsRecherche = {
+  page?: number;
+  perPage?: number;
+  /** « date » : les plus récentes d'abord (alertes) ; sinon, pertinence. */
+  tri?: "date";
+};
 
-  const { page = 1, perPage = 10, tri } = options;
+/** Intervention telle que l'API ou notre base la donne, avant enrichissement. */
+function versBase(p: Record<string, unknown>, texte: string): BaseResult {
+  const debatRefUid = (p.debatRefUid as string) ?? null;
+  return {
+    uid: String(p.uid),
+    texte: extrait(texte),
+    orateur: (p.orateur as string) ?? null,
+    acteurRefUid: (p.acteurRefUid as string) ?? null,
+    dateSeance: (p.dateSeance as string) ?? null,
+    debatRefUid,
+    reunionRefUid: (p.reunionRefUid as string) ?? null,
+    dossierRefUid: (p.dossierRefUid as string) ?? null,
+    pointOdjRefUid: (p.pointOdjRefUid as string) ?? null,
+    type: debatType(debatRefUid),
+    ordreAbsoluSeance: typeof p.ordreAbsoluSeance === "number" ? p.ordreAbsoluSeance : null,
+  };
+}
 
+/** Une intervention par début de texte : l'API répète parfois un paragraphe. */
+function sansDoublons(items: BaseResult[]): BaseResult[] {
+  const vus = new Set<string>();
+  return items.filter((i) => {
+    const cle = i.texte.slice(0, 140).toLowerCase();
+    if (vus.has(cle)) return false;
+    vus.add(cle);
+    return true;
+  });
+}
+
+/** Recherche dans l'API Tricoteuses (`/interventions?search=`). `null` si elle échoue. */
+async function chercherDansLApi(
+  q: string,
+  { page = 1, perPage = 10, tri }: OptionsRecherche
+): Promise<{ items: BaseResult[]; total: number } | null> {
   try {
     const params = new URLSearchParams({
       search: requeteDebats(q),
@@ -375,38 +442,78 @@ export async function searchInterventions(
       `${process.env.NEXT_PUBLIC_TRICOTEUSES_API_URL}/interventions/?${params}`,
       cacheTricoteuses("contenu")
     );
-    if (!rep.ok) return { items: [], total: 0 };
-
+    if (!rep.ok) return null;
     const { data } = await rep.json();
     const total = parseInt(rep.headers.get("total") ?? "0", 10);
+    const items = ((data ?? []) as Record<string, unknown>[])
+      .map((p) => ({ p, texte: stripHtml(String(p.texte ?? "")) }))
+      .filter(({ texte }) => texte)
+      .map(({ p, texte }) => versBase(p, texte));
+    return { items: sansDoublons(items), total };
+  } catch (error) {
+    console.error("[searchInterventions] API :", error);
+    return null;
+  }
+}
 
-    const seen = new Set<string>();
-    const base: BaseResult[] = [];
-    for (const p of (data ?? []) as Record<string, unknown>[]) {
-      const texte = stripHtml(String(p.texte ?? ""));
-      if (!texte) continue;
-      const key = texte.slice(0, 140).toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
+/**
+ * Débats de l'API absents de notre base, parmi ses résultats les plus récents :
+ * transcriptions provisoires des derniers jours, comptes rendus publiés depuis
+ * le dernier import. Une transcription d'une séance dont nous avons le compte
+ * rendu officiel est écartée (doublon).
+ */
+async function debatsRecentsHorsBase(q: string, perPage: number): Promise<BaseResult[]> {
+  const api = await chercherDansLApi(q, { page: 1, perPage, tri: "date" });
+  if (!api || api.items.length === 0) return [];
+  const { debatsCouverts } = await import("@/data/mongo/searchInterventionsMongo");
+  const couverts = await debatsCouverts(api.items);
+  return api.items.filter((i) => i.debatRefUid && !couverts.has(i.debatRefUid));
+}
 
-      const debatRefUid = (p.debatRefUid as string) ?? null;
-      base.push({
-        uid: String(p.uid),
-        texte: extrait(texte),
-        orateur: (p.orateur as string) ?? null,
-        acteurRefUid: (p.acteurRefUid as string) ?? null,
-        dateSeance: (p.dateSeance as string) ?? null,
-        debatRefUid,
-        reunionRefUid: (p.reunionRefUid as string) ?? null,
-        dossierRefUid: (p.dossierRefUid as string) ?? null,
-        pointOdjRefUid: (p.pointOdjRefUid as string) ?? null,
-        type: debatType(debatRefUid),
-        ordreAbsoluSeance: typeof p.ordreAbsoluSeance === "number" ? p.ordreAbsoluSeance : null,
-      });
+/**
+ * Recherche dans les débats : notre base (collection `interventions`, index
+ * Atlas Search) d'abord, l'API Tricoteuses en repli (index indisponible) ou
+ * en complément.
+ *
+ * - Tri par date (alertes, flux) : les débats que seule l'API connaît encore
+ *   (transcriptions provisoires) sont ajoutés en tête de la première page.
+ * - Pertinence (page de recherche) : notre base seule, sans attendre l'API ;
+ *   l'API n'est interrogée que si la base ne trouve rien.
+ */
+export async function searchInterventions(
+  query: string,
+  options: OptionsRecherche = {}
+): Promise<{ items: DebatSearchResult[]; total: number }> {
+  const q = query.trim();
+  if (q.length < 5) return { items: [], total: 0 };
+  const { page = 1, perPage = 10, tri } = options;
+
+  let resultat: { items: BaseResult[]; total: number } | null = null;
+  try {
+    const { chercherInterventions } = await import("@/data/mongo/searchInterventionsMongo");
+    const base = await chercherInterventions(q, { page, perPage, tri });
+    resultat = {
+      items: base.items.map((i) => versBase(i as unknown as Record<string, unknown>, i.texte)),
+      total: base.total,
+    };
+    if (tri === "date" && page === 1) {
+      const recents = await debatsRecentsHorsBase(q, perPage).catch(() => []);
+      if (recents.length > 0) {
+        const items = [...recents, ...resultat.items].sort((x, y) =>
+          String(y.dateSeance ?? "").localeCompare(String(x.dateSeance ?? ""))
+        );
+        resultat = { items: sansDoublons(items), total: resultat.total + recents.length };
+      }
     }
+    if (resultat.total === 0) resultat = null;
+  } catch (erreur) {
+    console.warn("[searchInterventions] base indisponible, repli sur l'API :", erreur);
+  }
+  resultat ??= await chercherDansLApi(q, { page, perPage, tri });
+  if (!resultat) return { items: [], total: 0 };
 
-    const items = await enrichWithHref(base);
-    return { items, total };
+  try {
+    return { items: await enrichWithHref(resultat.items), total: resultat.total };
   } catch (error) {
     console.error("[searchInterventions] erreur:", error);
     return { items: [], total: 0 };
@@ -427,8 +534,36 @@ export async function compterDebatsDepuis(
 ): Promise<{ interventions: number; debats: number; complet: boolean } | null> {
   const q = query.trim();
   if (q.length < 5) return { interventions: 0, debats: 0, complet: true };
+
+  // Notre base d'abord ; l'API pour les seuls débats qu'elle ne contient pas.
+  let base: { interventions: number; debats: number } | null = null;
+  try {
+    const { compterInterventionsDepuis } = await import("@/data/mongo/searchInterventionsMongo");
+    base = await compterInterventionsDepuis(q, depuis);
+  } catch (erreur) {
+    console.warn("[compterDebatsDepuis] base indisponible, repli sur l'API :", erreur);
+  }
+  const api = await compterDansLApi(q, depuis, base !== null);
+  if (base === null) return api;
+  if (api === null) return { ...base, complet: true };
+  return { interventions: base.interventions + api.interventions, debats: base.debats + api.debats, complet: api.complet };
+}
+
+/**
+ * Interventions et débats de l'API depuis une date, les plus récentes
+ * d'abord, page par page, jusqu'à la première antérieure. Avec `horsBase`,
+ * seuls comptent les débats absents de notre base. `null` si l'API ne répond pas.
+ */
+async function compterDansLApi(
+  q: string,
+  depuis: Date,
+  horsBase: boolean
+): Promise<{ interventions: number; debats: number; complet: boolean } | null> {
   let interventions = 0;
   const debats = new Set<string>();
+  const { debatsCouverts } = horsBase
+    ? await import("@/data/mongo/searchInterventionsMongo")
+    : { debatsCouverts: async () => new Set<string>() };
   for (let page = 1; page <= PAGES_MAX_COMPTAGE; page++) {
     const params = new URLSearchParams({
       search: requeteDebats(q),
@@ -436,7 +571,7 @@ export async function compterDebatsDepuis(
       perPage: "100",
       page: String(page),
       sort: "dateSeance.desc",
-      select: "uid,dateSeance,debatRefUid",
+      select: "uid,dateSeance,debatRefUid,reunionRefUid",
     });
     try {
       const rep = await fetchTricoteuses(
@@ -446,10 +581,13 @@ export async function compterDebatsDepuis(
       if (!rep.ok) return null;
       const { data } = await rep.json();
       if (!Array.isArray(data) || data.length === 0) return { interventions, debats: debats.size, complet: true };
-      for (const p of data as { dateSeance?: string; debatRefUid?: string }[]) {
+      const lignes = data as { dateSeance?: string; debatRefUid?: string; reunionRefUid?: string | null }[];
+      const presents = horsBase ? await debatsCouverts(lignes) : new Set<string>();
+      for (const p of lignes) {
         if (!p.dateSeance || new Date(p.dateSeance) <= depuis) {
           return { interventions, debats: debats.size, complet: true };
         }
+        if (p.debatRefUid && presents.has(p.debatRefUid)) continue;
         interventions++;
         if (p.debatRefUid) debats.add(p.debatRefUid);
       }
