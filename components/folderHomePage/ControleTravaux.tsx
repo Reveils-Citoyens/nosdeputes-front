@@ -110,6 +110,9 @@ function Carte({ organe }: { organe: OrganeControle }) {
         sx={{
           lineHeight: 1.35,
           height: "4.05em",
+          // Un peu d'air sous le titre, même sur trois lignes : avec le seul
+          // écart de la carte, l'histogramme collait à la dernière ligne.
+          mb: 0.75,
           display: "-webkit-box",
           WebkitLineClamp: 3,
           WebkitBoxOrient: "vertical",

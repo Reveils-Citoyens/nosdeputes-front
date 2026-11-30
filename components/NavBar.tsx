@@ -51,25 +51,7 @@ export function NavBar({ navigation }: NavBarProps) {
 
             {/* --- CENTRE : Navigation Desktop (Cachée sur mobile) --- */}
             <div className="hidden md:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-              <div className="flex items-center bg-gray-50/80 p-1 rounded-full border border-gray-200/50 shadow-sm backdrop-blur-sm">
-                {navigation.map((item) => {
-                  const isActive = pathname === item.href;
-                  return (
-                    <Link
-                      key={item.name}
-                      href={item.href}
-                      aria-current={isActive ? "page" : undefined}
-                      className={`px-5 py-2.5 rounded-full text-[11px] font-bold tracking-widest uppercase transition-transform duration-150 ${
-                        isActive
-                          ? "bg-[#1A1A1B] text-white shadow-md transform scale-105"
-                          : "text-gray-500 hover:text-black hover:bg-white/60"
-                      }`}
-                    >
-                      {item.name}
-                    </Link>
-                  );
-                })}
-              </div>
+              <OngletsNavigation navigation={navigation} pathname={pathname} />
             </div>
 
             {/* --- DROITE : Menu Mobile (Hamburger) --- */}
@@ -130,3 +112,107 @@ export function NavBar({ navigation }: NavBarProps) {
     </>
   );
 }
+
+/**
+ * Onglets de la barre de navigation, avec une pastille noire qui glisse de
+ * l'onglet quitté vers l'onglet ouvert (au clic : la navigation optimiste
+ * donne aussitôt la destination).
+ *
+ * - Avant la première mesure (rendu serveur, hydratation), l'onglet actif
+ *   porte lui-même le fond noir : rien ne manque au premier affichage. La
+ *   pastille prend le relais avant d'être peinte (useLayoutEffect).
+ * - Première apparition, ou retour depuis une page hors onglets : la pastille
+ *   se pose d'emblée, sans glisser ni fondu (un fondu laisserait un instant le
+ *   texte blanc sur fond clair) ; ensuite seulement elle glisse.
+ * - Glissement de 300 ms, accéléré puis freiné (courbe symétrique) : une
+ *   courbe très rapide au départ faisait parcourir l'essentiel du trajet en
+ *   100 ms, et le mouvement passait pour un saut.
+ * - Sans animation si le système le demande (prefers-reduced-motion).
+ */
+function OngletsNavigation({ navigation, pathname }: { navigation: NavigationItem[]; pathname: string | null }) {
+  const conteneur = React.useRef<HTMLDivElement>(null);
+  const onglets = React.useRef(new Map<string, HTMLAnchorElement>());
+  const [pastille, setPastille] = React.useState<{ left: number; width: number; glisse: boolean } | null>(null);
+  const actif = navigation.find((item) => item.href === pathname)?.href ?? null;
+
+  const placer = React.useCallback(
+    (glisse: boolean) => {
+      const onglet = actif ? onglets.current.get(actif) : null;
+      if (!onglet || !conteneur.current) {
+        setPastille(null);
+        return;
+      }
+      const left = onglet.offsetLeft;
+      const width = onglet.offsetWidth;
+      setPastille((precedente) =>
+        // Même place : rien à changer, et surtout pas le mode de transition,
+        // qui interromprait un glissement en cours.
+        precedente && precedente.left === left && precedente.width === width
+          ? precedente
+          : {
+              left,
+              width,
+              // Glisse seulement depuis un onglet déjà marqué.
+              glisse: glisse && precedente !== null,
+            }
+      );
+    },
+    [actif]
+  );
+
+  React.useLayoutEffect(() => placer(true), [placer]);
+
+  // Largeurs recalculées si la police se charge ou la fenêtre change. Un seul
+  // observateur pour toute la vie de la barre : recréé à chaque changement
+  // d'onglet, il se déclenchait aussitôt (comme tout observateur neuf) et
+  // replaçait la pastille sans transition, annulant le glissement.
+  const placerActuel = React.useRef(placer);
+  placerActuel.current = placer;
+  React.useEffect(() => {
+    if (!conteneur.current || typeof ResizeObserver === "undefined") return;
+    const observateur = new ResizeObserver(() => placerActuel.current(false));
+    observateur.observe(conteneur.current);
+    return () => observateur.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={conteneur}
+      className="relative flex items-center bg-gray-50/80 p-1 rounded-full border border-gray-200/50 shadow-sm backdrop-blur-sm"
+    >
+      <span
+        aria-hidden
+        className={`absolute top-1 bottom-1 left-0 rounded-full bg-[#1A1A1B] shadow-md motion-reduce:transition-none ${
+          pastille?.glisse ? "transition-[transform,width] duration-300 ease-[cubic-bezier(0.65,0,0.35,1)]" : "transition-none"
+        }`}
+        style={{
+          width: pastille?.width ?? 0,
+          transform: `translateX(${pastille?.left ?? 0}px) scale(1.05)`,
+          opacity: pastille ? 1 : 0,
+        }}
+      />
+      {navigation.map((item) => {
+        const isActive = item.href === actif;
+        return (
+          <Link
+            key={item.name}
+            ref={(element: HTMLAnchorElement | null) => {
+              if (element) onglets.current.set(item.href, element);
+              else onglets.current.delete(item.href);
+            }}
+            href={item.href}
+            aria-current={isActive ? "page" : undefined}
+            className={`relative z-10 px-5 py-2.5 rounded-full text-[11px] font-bold tracking-widest uppercase transition-colors duration-300 motion-reduce:transition-none ${
+              isActive
+                ? `text-white ${pastille ? "" : "bg-[#1A1A1B] shadow-md scale-105"}`
+                : "text-gray-500 hover:text-black hover:bg-white/60"
+            }`}
+          >
+            {item.name}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+

@@ -78,7 +78,7 @@ export default function DossiersLoading() {
               }}
             >
               {[0, 1, 2].map((index) => (
-                <Skeleton key={index} variant="rounded" height={175.54} sx={{ borderRadius: "12px" }} />
+                <Skeleton key={index} variant="rounded" height={181.54} sx={{ borderRadius: "12px" }} />
               ))}
             </Box>
             <DossierLignesSkeleton />

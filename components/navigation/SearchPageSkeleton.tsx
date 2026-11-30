@@ -11,11 +11,16 @@ export default function SearchPageSkeleton({ query }: { query?: string }) {
         <Skeleton variant="rounded" height={210} sx={{ borderRadius: "16px" }} />
       </Stack>
       <Stack spacing={3} flex={5} sx={{ minWidth: 0 }}>
-        <Stack spacing={0.5}>
-          <Typography variant="overline" sx={{ fontWeight: "bold", letterSpacing: "0.15em", color: "grey.600" }}>Résultats de recherche</Typography>
+        {/* Même ligne que la page (app/recherche/page.tsx) : la requête, et la
+            place du bouton « Suivre » (84 × 31 px), qui donne sa hauteur à la
+            ligne ; sans lui, le titre remontait puis redescendait. */}
+        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2}>
           {query !== undefined
             ? <Typography component="h1" sx={{ fontSize: { xs: "1.5rem", md: "2rem" }, fontWeight: "bold", color: "#1A1A1B" }}>{query ? `« ${query} »` : "Saisir une requête"}</Typography>
-            : <Skeleton width="60%" height={48} />}
+            : <Skeleton width="45%" height={24} />}
+          {query === undefined || query.trim().length >= 5
+            ? <Skeleton variant="rounded" width={84} height={31} sx={{ borderRadius: 999, flexShrink: 0 }} />
+            : null}
         </Stack>
         <Typography variant="body2" color="text.secondary">Recherche en cours…</Typography>
         {["Dossiers", "Députés", "Amendements", "Questions", "Débats"].map(title => (

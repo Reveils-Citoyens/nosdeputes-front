@@ -360,14 +360,9 @@ export default async function RecherchePage({
 
       {/* Résultats */}
       <Stack spacing={3} flex={5} sx={{ minWidth: 0 }}>
-        <Stack spacing={0.5}>
-          <Typography
-            variant="overline"
-            sx={{ fontWeight: "bold", letterSpacing: "0.15em", color: "grey.600" }}
-          >
-            Résultats de recherche
-          </Typography>
-          <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2}>
+        {/* Titre (la requête) et alerte : même ligne que le squelette
+            (components/navigation/SearchPageSkeleton.tsx). */}
+        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2}>
             <Typography
               component="h1"
               sx={{ fontSize: { xs: "1.5rem", md: "2rem" }, fontWeight: "bold", color: "#1A1A1B" }}
@@ -383,7 +378,6 @@ export default async function RecherchePage({
                 variant="button"
               />
             )}
-          </Stack>
         </Stack>
 
         {!rechercheAssezLongue(query) ? (
