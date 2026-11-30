@@ -38,10 +38,24 @@ import RechercheFilter from "./Filter";
 import SectionShell, { EmptyRow } from "./SectionShell";
 import QuestionsResultats from "./QuestionsResultats";
 import AlerteButton from "@/components/AlerteButton";
+import type { Metadata } from "next";
+import { alternateRss } from "@/lib/rss";
+import { cheminFluxRecherche } from "@/data/flux/fluxRecherche";
 
-export const metadata = {
-  title: "Recherche — Nos Députés",
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}): Promise<Metadata> {
+  const q = ((await searchParams).q ?? "").trim();
+  return {
+    title: "Recherche — Nos Députés",
+    // Flux de la recherche, pour la découverte automatique par les lecteurs RSS.
+    ...(rechercheAssezLongue(q)
+      ? { alternates: { types: alternateRss(cheminFluxRecherche(q), `« ${q} » — flux RSS`) } }
+      : {}),
+  };
+}
 
 function toSlug(prenom: string, nom: string): string {
   return `${prenom}-${nom}`
@@ -376,6 +390,7 @@ export default async function RecherchePage({
                 subjectUid={query.toLowerCase().trim()}
                 subjectLabel={`Recherche « ${query} »`}
                 variant="button"
+                fluxRss={cheminFluxRecherche(query)}
               />
             )}
         </Stack>
