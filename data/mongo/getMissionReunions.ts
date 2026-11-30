@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { getParlementDb } from "@/lib/mongodb";
+import { compteRenduDeLaReunion } from "./debatsAN";
 
 export type MissionReunion = {
   uid: string;
@@ -75,14 +76,32 @@ export const getReunionsByOrgane = cache(
       // ancien pour que la limite écarte les réunions les plus anciennes.
       docs.reverse();
 
-      return docs.map((r) => ({
-        uid: String(r.uid),
-        date: typeof r.timeStampDebut === "string" ? r.timeStampDebut : null,
-        odj: extractOdj(r.ODJ),
-        lieu: r.lieu?.libelleLong ?? null,
-        compteRenduRefUid: extractCompteRenduUid(r.compteRenduRef),
-        ouvertePresse: booleen(r.ouverturePresse),
-      }));
+      // Comptes rendus désignés à tort (celui d'une autre réunion, d'un autre
+      // jour) : écartés, plutôt que d'ouvrir l'audition d'une autre date.
+      const references = docs.map((r) => extractCompteRenduUid(r.compteRenduRef)).filter((u): u is string => !!u);
+      const comptesRendus = references.length
+        ? new Map(
+            (
+              await db
+                .collection("comptes_rendus")
+                .find({ uid: { $in: references } }, { projection: { _id: 0, uid: 1, seanceRef: 1, "metadonnees.dateSeance": 1 } })
+                .toArray()
+            ).map((cr) => [String(cr.uid), cr])
+          )
+        : new Map();
+
+      return docs.map((r) => {
+        const crUid = extractCompteRenduUid(r.compteRenduRef);
+        const cr = crUid ? comptesRendus.get(crUid) : undefined;
+        return {
+          uid: String(r.uid),
+          date: typeof r.timeStampDebut === "string" ? r.timeStampDebut : null,
+          odj: extractOdj(r.ODJ),
+          lieu: r.lieu?.libelleLong ?? null,
+          compteRenduRefUid: cr && !compteRenduDeLaReunion(cr, { uid: r.uid, timeStampDebut: r.timeStampDebut }) ? null : crUid,
+          ouvertePresse: booleen(r.ouverturePresse),
+        };
+      });
     } catch (error) {
       console.error("[getReunionsByOrgane] erreur:", error);
       return [];

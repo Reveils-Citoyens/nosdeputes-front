@@ -59,6 +59,28 @@ function isoReel(brut: unknown): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
+/**
+ * Ce compte rendu est-il bien celui de la réunion ? Une réunion désigne son
+ * compte rendu (`compteRenduRef`), le compte rendu sa réunion (`seanceRef`).
+ * L'Assemblée renseigne parfois le premier à tort : les séances du 3 décembre
+ * 2026, pas encore tenues, pointaient vers les comptes rendus n° 1 et 2 de la
+ * session, ceux du 1er octobre. On écarte un compte rendu qui désigne une
+ * autre réunion, d'un autre jour. Le même jour, c'est une réunion conjointe
+ * (deux commissions, un compte rendu) : on le garde.
+ *
+ * 17e législature : 11 réunions sur 3 895 dans ce cas, dont 6 d'un autre jour.
+ */
+export function compteRenduDeLaReunion(
+  cr: { seanceRef?: unknown; metadonnees?: unknown },
+  reunion: { uid?: unknown; timeStampDebut?: unknown }
+): boolean {
+  const seanceRef = valeur(cr.seanceRef);
+  if (!seanceRef || seanceRef === reunion.uid) return true;
+  const jourCr = valeur(objet(cr.metadonnees).dateSeance)?.replace(/^(\d{4})(\d{2})(\d{2}).*/, "$1-$2-$3");
+  const jourReunion = valeur(reunion.timeStampDebut)?.slice(0, 10);
+  return !!jourCr && jourCr === jourReunion;
+}
+
 /** Compte rendu brut → `Debat` au format de l'API. */
 function debatDepuisAN(cr: Brut, taille: number): Debat & { _count: { paragraphes: number } } {
   const md = objet(cr.metadonnees);
@@ -228,7 +250,7 @@ export async function getDebatsAN(dossierUid: string): Promise<ReturnedDebat[] |
     const debat = debatDepuisAN(cr, Number(cr.taille) || 0);
     debatParUid.set(debat.uid, debat);
     for (const reunion of toutes) {
-      if (cr.uid === valeur(reunion.compteRenduRef) || cr.seanceRef === reunion.uid) {
+      if (cr.seanceRef === reunion.uid || (cr.uid === valeur(reunion.compteRenduRef) && compteRenduDeLaReunion(cr, reunion))) {
         const uid = reunion.uid as string;
         debatsParReunion.set(uid, [...(debatsParReunion.get(uid) ?? []).filter((d) => d.uid !== debat.uid), debat]);
       }

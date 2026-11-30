@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pourTests } from "./debatsAN";
+import { pourTests, compteRenduDeLaReunion } from "./debatsAN";
 
 const { dateSeance, debatDepuisAN, agendaDepuisAN } = pourTests;
 
@@ -59,3 +59,22 @@ describe("agendaDepuisAN", () => {
     expect(agenda.compteRenduRefUid).toBe("CRCANR5L17S2025PO420120N088");
   });
 });
+
+describe("compteRenduDeLaReunion", () => {
+  const cr = { seanceRef: "RUANR5L17S2027IDS30919", metadonnees: { dateSeance: "20261001150000000" } };
+
+  it("garde le compte rendu qui désigne la réunion, ou qui ne désigne rien", () => {
+    expect(compteRenduDeLaReunion(cr, { uid: "RUANR5L17S2027IDS30919", timeStampDebut: "2026-10-01T15:00:00.000+02:00" })).toBe(true);
+    expect(compteRenduDeLaReunion({ metadonnees: cr.metadonnees }, { uid: "RU1", timeStampDebut: "2026-12-03T15:00:00.000+01:00" })).toBe(true);
+  });
+
+  it("écarte le compte rendu d'une autre réunion, d'un autre jour", () => {
+    // Séance du 3 décembre, pas encore tenue, qui pointe vers celui du 1er octobre.
+    expect(compteRenduDeLaReunion(cr, { uid: "RUANR5L17S2027IDS31102", timeStampDebut: "2026-12-03T15:00:00.000+01:00" })).toBe(false);
+  });
+
+  it("garde le compte rendu commun à deux réunions du même jour (réunion conjointe)", () => {
+    expect(compteRenduDeLaReunion(cr, { uid: "RUANR5L17S2027IDS30920", timeStampDebut: "2026-10-01T15:00:00.000+02:00" })).toBe(true);
+  });
+});
+
