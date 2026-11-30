@@ -4,6 +4,7 @@ import { fetchTricoteuses } from "@/lib/fetchTricoteuses";
 import {
   DOSSIER_SPECIFIC_COMMISSION_TYPES,
   reunionsDeNominationSeule,
+  ordreDuJourNeNommeQueRapporteur,
   debatesFromAgenda,
   getLectureLabel,
   isCommissionAct,
@@ -155,6 +156,7 @@ export async function getDebatsAN(dossierUid: string): Promise<ReturnedDebat[] |
             ...projection,
             "ODJ.pointsODJ.pointODJ.typePointODJ": 1,
             "ODJ.pointsODJ.pointODJ.dossiersLegislatifsRefs": 1,
+            "ODJ.resumeODJ.item": 1,
           },
         }
       )
@@ -178,6 +180,26 @@ export async function getDebatsAN(dossierUid: string): Promise<ReturnedDebat[] |
         .map((point) => ({ reunionUid: reunion.uid as string, type: valeur(point.typePointODJ) }))
     )
   );
+  // Réunions de commission dont l'ordre du jour rédigé ne cite le texte que
+  // pour nommer un rapporteur, malgré un point « Examen » qui le rattache.
+  const reunionsCommission = (parOdjBrut as Brut[]).filter(
+    (r) => valeur(r["@xsi:type"]) === XSI_COMMISSION && !nominationsSeules.has(r.uid as string)
+  );
+  if (reunionsCommission.length > 0) {
+    const numerosDuTexte = new Set(
+      (await db.collection("documents").find({ dossierRef: dossierUid }, { projection: { _id: 0, uid: 1 } }).toArray())
+        .map((d) => String(d.uid).match(/B(\d+)/)?.[1])
+        .filter((n): n is string => !!n)
+        .map((n) => String(Number(n)))
+    );
+    for (const reunion of reunionsCommission) {
+      const phrases = [objet(objet(reunion.ODJ).resumeODJ).item]
+        .flat()
+        .map((item) => (typeof item === "string" ? item : valeur(objet(item)["#text"]) ?? ""))
+        .filter(Boolean);
+      if (ordreDuJourNeNommeQueRapporteur(phrases, numerosDuTexte)) nominationsSeules.add(reunion.uid as string);
+    }
+  }
   const retenue = (reunion: Brut) => !nominationsSeules.has(reunion.uid as string);
   const parOdj = (parOdjBrut as Brut[]).filter(retenue);
   const parActes = (parActesBrut as Brut[]).filter(retenue);

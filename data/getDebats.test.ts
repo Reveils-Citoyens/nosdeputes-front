@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getDebatsUnCached, estPointDeNomination, reunionsDeNominationSeule } from "./getDebats";
+import { getDebatsUnCached, estPointDeNomination, reunionsDeNominationSeule, numerosCites, ordreDuJourNeNommeQueRapporteur } from "./getDebats";
 
 function response(data: unknown, ok = true): Response {
   return {
@@ -349,6 +349,42 @@ describe("reunionsDeNominationSeule", () => {
     expect(estPointDeNomination("Nomination bureau")).toBe(true);
     expect(estPointDeNomination("Examen")).toBe(false);
     expect(estPointDeNomination(undefined)).toBe(false);
+  });
+});
+
+describe("ordreDuJourNeNommeQueRapporteur", () => {
+  const logement = new Set(["3058", "2715"]);
+
+  it("lit les numéros de textes, pas les numéros de loi", () => {
+    expect(numerosCites("projet de loi visant la relance du logement (n° 3058) ;")).toEqual(["3058"]);
+    expect(numerosCites("suite de la discussion (nos 2850, 2984)")).toEqual(["2850", "2984"]);
+    expect(numerosCites("mise en application de la loi n° 2023-659 du 26 juillet 2023")).toEqual([]);
+  });
+
+  it("écarte une réunion qui ne cite le texte que pour nommer un rapporteur", () => {
+    expect(
+      ordreDuJourNeNommeQueRapporteur(
+        [
+          "nomination du rapporteur de la mission d’information flash sur le coût de la canicule ;",
+          "nomination du rapporteur pour avis sur les articles 1er, 4, 4 bis et 4 ter du projet de loi, modifié par le Sénat, visant la relance et la décentralisation du logement (n° 3058) ;",
+          "examen et vote sur l’autorisation de publication du rapport d’information relatif à l’immigration irrégulière.",
+        ],
+        logement
+      )
+    ).toBe(true);
+  });
+
+  it("garde une réunion qui nomme puis examine le texte", () => {
+    expect(
+      ordreDuJourNeNommeQueRapporteur(
+        ["nomination d’un rapporteur, puis examen, ouvert à la presse, et vote sur la proposition de loi (n° 3058)."],
+        logement
+      )
+    ).toBe(false);
+  });
+
+  it("ne conclut pas quand l'ordre du jour ne cite pas le texte", () => {
+    expect(ordreDuJourNeNommeQueRapporteur(["examen de la proposition de loi relative au logement"], logement)).toBe(false);
   });
 });
 

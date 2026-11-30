@@ -49,6 +49,48 @@ export function estPointDeNomination(type: string | null | undefined): boolean {
   return /^nomination/i.test((type ?? "").trim());
 }
 
+/** Phrase d'ordre du jour qui nomme ou désigne un rapporteur. */
+const PHRASE_NOMINATION = /^\s*(la commission\s+)?(proc[eè]de\s+[àa]\s+la\s+)?(nomination|d[ée]signation)/i;
+/** Travail sur le texte dans la même phrase : « nomination d'un rapporteur, puis examen… ». */
+const AUTRE_TRAVAIL = /examen|examin|audition|vote|discussion|d[ée]bat|pr[ée]sentation|communication|table ronde|adoption|recevabilit/i;
+
+/**
+ * Numéros de textes cités dans une phrase : « (n° 3058) », « (nos 2850, 2984) ».
+ * Pas les numéros de loi (« loi n° 2023-659 »), qui ne désignent pas un texte
+ * en discussion.
+ */
+export function numerosCites(phrase: string): string[] {
+  const numeros: string[] = [];
+  // Le dernier numéro ne doit être suivi ni d'un chiffre ni d'un « -659 » :
+  // sans cela, « loi n° 2023-659 » donnerait 2023 (ou 202, par retour arrière).
+  const liste = /n(?:°|o|os)\s*(\d+(?:\s*rect\.)?(?:\s*(?:,|et)\s*\d+(?:\s*rect\.)?)*)(?!\d|\s*-\s*\d)/gi;
+  for (const m of phrase.matchAll(liste)) {
+    for (const n of m[1].matchAll(/\d+/g)) numeros.push(String(Number(n[0])));
+  }
+  return numeros;
+}
+
+/**
+ * L'ordre du jour rédigé d'une réunion ne cite-t-il le texte que pour nommer
+ * un rapporteur ? Dans les données structurées, l'Assemblée rattache parfois
+ * au dossier un point « Examen » qui n'existe pas : la commission des finances
+ * du 16 septembre 2026 nomme un rapporteur pour avis sur le projet de loi
+ * logement (n° 3058) puis examine un rapport sur l'immigration, mais un point
+ * « Examen du texte » cite le dossier logement. La phrase rédigée, elle, ne
+ * ment pas.
+ *
+ * Vrai seulement si l'ordre du jour cite le texte (par l'un de ses numéros) et
+ * que toutes ces phrases sont des nominations sans autre travail ; s'il ne le
+ * cite pas, on ne peut pas conclure (faux).
+ *
+ * Vérifié sur la 17e législature : 31 réunions dans ce cas, aucune dont une
+ * intervention du compte rendu cite le texte.
+ */
+export function ordreDuJourNeNommeQueRapporteur(phrases: string[], numerosDuTexte: Set<string>): boolean {
+  const citantes = phrases.filter((phrase) => numerosCites(phrase).some((n) => numerosDuTexte.has(n)));
+  return citantes.length > 0 && citantes.every((phrase) => PHRASE_NOMINATION.test(phrase) && !AUTRE_TRAVAIL.test(phrase));
+}
+
 /**
  * Réunions dont tous les points d'ordre du jour citant le dossier sont des
  * nominations. Leur compte rendu ne porte pas sur le texte : la nomination se
