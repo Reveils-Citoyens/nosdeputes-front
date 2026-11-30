@@ -5,6 +5,7 @@ import DossierSection from "@/components/home/Dossiers";
 import ThemesSection from "@/components/home/Themes";
 import AgendaSection from "@/components/home/Agenda";
 import ComprendreSection from "@/components/home/ComprendreSection";
+import ControleSection from "@/components/home/ControleSection";
 import { SITE_URL } from "@/lib/site";
 import { ALTERNATE_FLUX_GENERAL } from "@/lib/rss";
 
@@ -26,7 +27,10 @@ export default function Home() {
       <ThemesSection />
       <DossierSection />
       <ComprendreSection />
+      {/* Même attente pour les deux : la section de contrôle n'arrive pas
+          après l'agenda en le poussant vers le bas. */}
       <React.Suspense>
+        <ControleSection />
         <AgendaSection />
       </React.Suspense>
     </div>

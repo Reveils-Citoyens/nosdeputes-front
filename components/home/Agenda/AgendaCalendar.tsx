@@ -22,6 +22,9 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import FilterListIcon from "@mui/icons-material/FilterList";
 import type { ReunionAgenda, ReunionType } from "@/data/getAgendaSemaine";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import Link from "@/components/navigation/NavigationLink";
+import { capitalizeFirst } from "@/lib/strings";
 
 // ─── Config calendrier ────────────────────────────────────────────────────────
 const START_HOUR = 8;
@@ -136,9 +139,45 @@ function isToday(day: Date): boolean {
   return isSameDay(new Date().toISOString(), day);
 }
 
+/** Points de l'ordre du jour, avec une majuscule (l'open data les écrit en minuscules). */
 function normalizeOdj(odj: string | string[] | null | undefined): string[] {
   if (!odj) return [];
-  return Array.isArray(odj) ? odj : [odj];
+  return (Array.isArray(odj) ? odj : [odj]).map((point) => capitalizeFirst(point.trim()));
+}
+
+/**
+ * Dossiers d'une commission permanente sur /dossiers (filtre « Commission »),
+ * ou null pour une autre réunion.
+ */
+function lienDossiersCommission(reunion: ReunionAgenda): string | null {
+  return reunion.organeUid && ALL_COMMISSION_UIDS.has(reunion.organeUid)
+    ? `/dossiers?commission=${reunion.organeUid}`
+    : null;
+}
+
+/** Lien vers les dossiers de la commission, sous l'ordre du jour. */
+function LienCommission({ href, sombre = false }: { href: string; sombre?: boolean }) {
+  return (
+    <Box
+      component={Link}
+      href={href}
+      sx={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 0.5,
+        fontSize: 12,
+        fontWeight: 600,
+        color: sombre ? "#fff" : "text.primary",
+        textDecoration: "underline",
+        textDecorationColor: sombre ? "rgba(255,255,255,0.4)" : "rgba(0,0,0,0.25)",
+        textUnderlineOffset: 2,
+        "&:hover": { textDecorationColor: "currentColor" },
+      }}
+    >
+      Dossiers de la commission
+      <ArrowForwardIcon sx={{ fontSize: 14 }} aria-hidden />
+    </Box>
+  );
 }
 
 function getEventLabel(reunion: ReunionAgenda): string {
@@ -167,6 +206,7 @@ function EventBlock({ event }: { event: ReunionAgenda }) {
   const label = getEventLabel(event);
   const odj = normalizeOdj(event.odj);
   const time = formatTime(event.timeStampDebut);
+  const lien = lienDossiersCommission(event);
 
   return (
     <Tooltip
@@ -189,6 +229,12 @@ function EventBlock({ event }: { event: ReunionAgenda }) {
               )}
             </Box>
           )}
+          {/* L'infobulle est interactive : on peut y entrer pour cliquer. */}
+          {lien ? (
+            <Box sx={{ borderTop: "1px solid rgba(255,255,255,0.2)", pt: 0.75, mt: 0.75 }}>
+              <LienCommission href={lien} sombre />
+            </Box>
+          ) : null}
         </Box>
       }
       arrow
@@ -196,8 +242,11 @@ function EventBlock({ event }: { event: ReunionAgenda }) {
       slotProps={{ tooltip: { sx: { bgcolor: "#1A1A1B", color: "#fff", fontSize: 12 } }, arrow: { sx: { color: "#1A1A1B" } } }}
     >
       <Box
+        {...(lien ? { component: Link, href: lien, "aria-label": `${label} : dossiers de la commission` } : {})}
         sx={{
           position: "absolute",
+          display: "block",
+          textDecoration: "none",
           top,
           left: 2,
           right: 2,
@@ -208,7 +257,7 @@ function EventBlock({ event }: { event: ReunionAgenda }) {
           px: 0.75,
           pt: 0.5,
           overflow: "hidden",
-          cursor: odj.length > 0 ? "pointer" : "default",
+          cursor: lien || odj.length > 0 ? "pointer" : "default",
           "&:hover": { filter: "brightness(0.95)" },
         }}
       >
@@ -237,6 +286,7 @@ function EventListItem({ event }: { event: ReunionAgenda }) {
   const label = getEventLabel(event);
   const time = formatTime(event.timeStampDebut);
   const odj = normalizeOdj(event.odj);
+  const lien = lienDossiersCommission(event);
 
   return (
     <Box
@@ -283,6 +333,11 @@ function EventListItem({ event }: { event: ReunionAgenda }) {
             {odj[0]}
           </Typography>
         )}
+        {lien ? (
+          <Box sx={{ mt: 0.5 }}>
+            <LienCommission href={lien} />
+          </Box>
+        ) : null}
       </Box>
     </Box>
   );
