@@ -5,6 +5,7 @@ import { PreviewTab } from "@/app/[legislature]/dossier/[id]/PreviewTab";
 import { getDossier } from "@/data/getDossier";
 import { getDebats } from "@/data/getDebats";
 import { dossierSettings } from "./dossierSettings";
+import { organeDuDossier } from "@/data/mongo/controleAN";
 
 export default async function Page({
   params,
@@ -12,6 +13,12 @@ export default async function Page({
   params: Promise<{ legislature: string; id: string }>;
 }) {
   const { legislature, id } = await params;
+
+  // Commission d'enquête, mission d'information : le dossier ne contient
+  // guère que le rapport ; la page de l'organe le donne, avec les réunions et
+  // la composition.
+  const organe = await organeDuDossier(id);
+  if (organe) redirect(`/controle/${organe}`);
 
   const dossier = await getDossier(id);
 

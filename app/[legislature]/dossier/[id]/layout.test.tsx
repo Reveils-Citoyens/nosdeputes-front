@@ -55,9 +55,4 @@ describe("Priorité des onglets dossiers", () => {
     expect(await render()).toContain('data-comptes-rendus="true"');
     expect(state.getDebats).not.toHaveBeenCalled();
   });
-  it("renvoie le dossier d'un rapport de mission vers la page de la mission", async () => {
-    state.code = "19";
-    const rendu = Layout({ params: Promise.resolve({ legislature: "17", id: "DLR5L17N55017" }), children: <p>Contenu</p> });
-    await expect(rendu).rejects.toMatchObject({ digest: expect.stringContaining("/controle/PO879195") });
-  });
 });

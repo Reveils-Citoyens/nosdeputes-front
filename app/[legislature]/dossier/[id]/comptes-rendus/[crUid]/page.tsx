@@ -10,6 +10,8 @@ import { getVideoDuCompteRendu } from "@/data/getVideoReunion";
 import BoutonVideoReunion from "@/components/BoutonVideoReunion";
 import LienSource from "@/components/LienSource";
 import { urlCompteRendu } from "@/lib/sourcesAN";
+import { redirect } from "next/navigation";
+import { organeDuDossier } from "@/data/mongo/controleAN";
 
 function formatDate(value: unknown): string | null {
   if (!value) return null;
@@ -21,9 +23,16 @@ function formatDate(value: unknown): string | null {
 export default async function CompteRenduPage({
   params,
 }: {
-  params: Promise<{ crUid: string }>;
+  // `id` : sous un dossier ; absent sous /controle/[uid], qui réutilise cette page.
+  params: Promise<{ crUid: string; id?: string }>;
 }) {
-  const { crUid } = await params;
+  const { crUid, id } = await params;
+  // Compte rendu d'une commission d'enquête ou d'une mission, ouvert depuis
+  // son dossier : le même compte rendu, sur la page de l'organe.
+  if (id) {
+    const organe = await organeDuDossier(id);
+    if (organe) redirect(`/controle/${organe}/comptes-rendus/${crUid}`);
+  }
   const [interventions, fiabilite, video] = await Promise.all([
     getInterventions(crUid),
     getFiabiliteCompteRendu(crUid),
