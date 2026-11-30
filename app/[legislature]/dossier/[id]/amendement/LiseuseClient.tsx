@@ -26,7 +26,7 @@ import type { AlineaData } from "@/data/getArticleContent";
 import type { DocOption } from "./page";
 import { loadRemainingAmendments, type AmendmentsPage } from "@/data/liseuse/loadRemainingAmendments";
 import { ArticleTextSkeleton, LiseuseContentSkeleton, LiseuseFiltersSkeleton } from "@/components/navigation/LiseuseSkeleton";
-import { liseuseToolbarSx, liseuseFiltersSx, liseusePanelSx, liseuseContentSx } from "@/components/navigation/LiseuseLayout";
+import { liseuseToolbarSx, liseuseFiltresChargesSx, liseusePanelSx, liseuseContentSx } from "@/components/navigation/LiseuseLayout";
 import { ScrutinsAmendementsContext, useScrutinsAmendements } from "./useScrutinsAmendements";
 import LienSource from "@/components/LienSource";
 import { urlTexte } from "@/lib/sourcesAN";
@@ -1125,7 +1125,7 @@ export default function LiseuseClient({
 
       {/* Barre de filtres par statut */}
       {isLoading ? <LiseuseFiltersSkeleton /> : (
-        <Box sx={liseuseFiltersSx} data-liseuse-filters>
+        <Box sx={liseuseFiltresChargesSx} data-liseuse-filters>
         {sommaire && (statusOptions.length > 1 || govCount > 0) && <>
           <Typography
             variant="caption"

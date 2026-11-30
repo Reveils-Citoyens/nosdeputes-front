@@ -9,8 +9,6 @@ import {
   Avatar,
   Box,
   Paper,
-  useMediaQuery,
-  useTheme,
   Alert,
   Button,
   Skeleton,
@@ -122,8 +120,6 @@ export default function AmendementCard(props: AmendementCardProps) {
   const dispositif = loadContent ? content.data?.dispositif : amendement.dispositif;
   const exposeSommaire = loadContent ? content.data?.exposeSommaire : amendement.exposeSommaire;
   const nbSignataires = 1 + amendement.nombreCoSignataires;
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
 
   const pannelId = `${amendement.uid}-pannel`;
   const headerId = `${amendement.uid}-header`;
@@ -160,6 +156,8 @@ export default function AmendementCard(props: AmendementCardProps) {
           },
         }}
       >
+        {/* Sur une ligne étroite (téléphone, sort long comme « Irrecevable
+            40 »), le sort passe sous l'auteur plutôt que de rogner son nom. */}
         <Box
           sx={{
             display: "flex",
@@ -167,7 +165,9 @@ export default function AmendementCard(props: AmendementCardProps) {
             flexGrow: 1,
             minWidth: 0,
             justifyContent: "space-between",
-            gap: 1,
+            flexWrap: "wrap",
+            columnGap: 1,
+            rowGap: 0.75,
           }}
         >
           <Box
@@ -175,9 +175,11 @@ export default function AmendementCard(props: AmendementCardProps) {
               display: "flex",
               alignItems: "center",
               gap: 2,
-              minWidth: 0,
               flex: 1,
-              overflow: "hidden",
+              // Liseuse (sans titre) : pas plus étroit que le nom, si bien que
+              // le sort passe à la ligne au lieu de le rogner. Avec un titre
+              // d'amendement (fiche député), c'est le titre qui se coupe.
+              ...(titre ? { minWidth: 0, overflow: "hidden" } : { minWidth: "auto" }),
             }}
           >
             {titre && (
@@ -190,12 +192,22 @@ export default function AmendementCard(props: AmendementCardProps) {
               </Typography>
             )}
             {/* stopPropagation : le clic sur le nom/avatar navigue sans toggler l'accordion */}
+            {/* Auteur : toute la place laissée par le sort de l'amendement. Le
+                plafond de 150 px sur mobile faisait passer « Fabrice
+                Barusseau » sur deux lignes ; un nom trop long est désormais
+                coupé par des points de suspension, sur une seule ligne. */}
             <Box
               onClick={(e) => e.stopPropagation()}
               sx={{
-                flexGrow: 0,
+                flex: "0 1 auto",
                 minWidth: 0,
-                maxWidth: isMobile ? 150 : "auto",
+                "& .MuiStack-root": { minWidth: 0 },
+                "& .MuiLink-root, & .MuiTypography-body2": {
+                  display: "block",
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                },
               }}
             >
               {amendement.typeAuteur === "Gouvernement" ? (
@@ -209,7 +221,9 @@ export default function AmendementCard(props: AmendementCardProps) {
             </Box>
           </Box>
 
-          <Box sx={{ flexShrink: 0, mr: 1, display: "flex", alignItems: "center", gap: 0.75 }}>
+          {/* Sans marge à droite : le chevron de l'accordéon a déjà la sienne, et
+              ces 8 px suffisaient à envoyer « Adopté » sous un nom moyen. */}
+          <Box sx={{ flexShrink: 0, ml: "auto", display: "flex", alignItems: "center", gap: 0.75 }}>
             {scrutin && (
               <Tooltip title={`${libelleScrutin(scrutin)}. Détail par groupe en ouvrant l'amendement.`}>
                 <HowToVoteOutlinedIcon

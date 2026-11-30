@@ -68,7 +68,11 @@ export default function RootLayout({
   children?: React.ReactNode;
 }) {
   return (
-    <html lang="fr">
+    // suppressHydrationWarning : le bandeau « Comprendre » pose, avant
+    // l'hydratation, un attribut sur <html> quand il a été fermé
+    // (components/folders/ComprendreBanner.tsx). Ne vaut que pour les
+    // attributs de <html>, pas pour ses descendants.
+    <html lang="fr" suppressHydrationWarning>
       <body className={raleway.variable}>
         <NuqsAdapter>
           <InfoDialogProvider>

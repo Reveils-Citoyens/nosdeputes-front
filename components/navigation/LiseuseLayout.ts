@@ -17,10 +17,16 @@ export const liseuseContentSx = {
   minHeight: { md: "calc(100vh - 130px)" },
 };
 
+// Hauteur minimale : celle du squelette, le temps que les sorts soient connus
+// (jusqu'à cinq rangées de pastilles sur téléphone). Une fois chargés, les
+// filtres prennent leur hauteur réelle (liseuseFiltresChargesSx) : sinon
+// trois rangées laissaient 34 px vides, plus la marge, avant l'article.
 export const liseuseFiltersSx = {
   display: "flex", flexWrap: "wrap", alignItems: "center", alignContent: "flex-start",
-  gap: 1, mb: 3, minHeight: { xs: 128, sm: 60, lg: 26 },
+  gap: 1, mb: { xs: 2, sm: 3 }, minHeight: { xs: 128, sm: 60, lg: 26 },
 };
+
+export const liseuseFiltresChargesSx = { ...liseuseFiltersSx, minHeight: 0 };
 
 // Desktop columns scroll independently and retain their viewport-sized frame
 // while metadata, article text and subsequent amendment batches arrive.
