@@ -49,6 +49,20 @@ body {
     max-width: 1200px;
   }
 }
+
+/* Colonne du sommaire des débats : largeur fixe à côté du compte rendu. */
+.sommaire-debat {
+  display: flex;
+}
+.sommaire-debat > * {
+  width: 100%;
+}
+@media (min-width: 900px) {
+  .sommaire-debat {
+    flex: 0 0 280px;
+    width: 280px;
+  }
+}
 @media (min-width: 600px) {
   .container.container {
     padding-left: 24px;

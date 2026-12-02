@@ -71,7 +71,9 @@ export default async function CompteRenduPage({
   return (
     <>
       {hasSummary && (
-        <div style={{ display: "flex", flexDirection: "row", gap: 24, flex: 2 }}>
+        // Largeur fixe sur ordinateur : elle suivait la longueur des entrées,
+        // et le compte rendu se décalait avec elle.
+        <div className="sommaire-debat">
           <DebateSummary sections={sections} />
         </div>
       )}

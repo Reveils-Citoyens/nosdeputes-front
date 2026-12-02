@@ -46,7 +46,8 @@ export default function SectionItem(props: ParoleItemProps) {
   const { title, subtitle, id } = props;
 
   return (
-    <TimelineItem sx={{ minHeight: 100 }} id={id}>
+    // scroll-margin : la section visée depuis le sommaire s'arrête sous la barre collante.
+    <TimelineItem sx={{ minHeight: 100, scrollMarginTop: 96 }} id={id}>
       <TimelineSeparator sx={{ minWidth: 50 }}>
         <TimelineConnector />
         <TimelineDot />
