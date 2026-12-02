@@ -117,46 +117,78 @@ export function ActeurCardWithData<RootComponent extends React.ElementType>(
                 {acteur.prenom} {acteur.nom}
               </Typography>
             )}
-            {mandatAcheve && (
-              <Chip
-                label="Mandat achevé"
-                size="small"
-                sx={{
-                  bgcolor: "grey.200",
-                  color: "grey.800",
-                  fontWeight: 600,
-                  fontSize: "0.6rem",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                  height: 16,
-                  "& .MuiChip-label": { px: 0.7 },
-                }}
-              />
-            )}
-            {senateur && (
-              <Chip
-                label={acteur.civ === "Mme" ? "Sénatrice" : "Sénateur"}
-                size="small"
-                sx={{
-                  bgcolor: "grey.200",
-                  color: "grey.800",
-                  fontWeight: 600,
-                  fontSize: "0.6rem",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                  height: 16,
-                  "& .MuiChip-label": { px: 0.7 },
-                }}
-              />
-            )}
-            {auGouvernement && (
-              <Tooltip title="Membre du gouvernement (mandat de député suspendu)">
+          </Stack>
+          {showCirconscription && acteur.mandatPrincipal && (
+            <Typography variant="body2" fontWeight="light">
+              {acteur.mandatPrincipal.numCirco}e Circ{" "}
+              {acteur.mandatPrincipal.departement}
+            </Typography>
+          )}
+          {/* Seconde ligne : le groupe et les statuts. Un statut à côté du nom
+              laissait le nom seul, centré, décalé de ceux des autres lignes. */}
+          {(acteur.groupeParlementaire ||
+            mandatAcheve ||
+            senateur ||
+            auGouvernement) && (
+            <Stack
+              direction="row"
+              alignItems="center"
+              spacing={0.8}
+              sx={{ minHeight: 18 }}
+            >
+              {acteur.groupeParlementaire && (
+                <Tooltip title={acteur.groupeParlementaire.libelle}>
+                  <Box sx={{ display: "flex", alignItems: "center" }}>
+                    <CircleDiv
+                      color={
+                        acteur.groupeParlementaire.couleurAssociee || "gray"
+                      }
+                      size={groupColorSize === "small" ? 10 : 12}
+                    />
+                    <Typography
+                      sx={{
+                        ml: 0.7,
+                        lineHeight: "18px",
+                        display: "flex",
+                        minWidth: 0,
+                      }}
+                      variant="caption"
+                      fontWeight="regular"
+                    >
+                      <span
+                        style={{
+                          flexShrink: 0,
+                          flexGrow: 1,
+                          marginRight: 4,
+                        }}
+                      >
+                        {acteur.groupeParlementaire.libelleAbrev}{" "}
+                        {/* {acteur.groupeParlementaire.libelleAbrev &&
+                          acteur.groupeParlementaire.libelle &&
+                          ":"} */}
+                      </span>
+                      {/* <span
+                        style={{
+                          textOverflow: "ellipsis",
+                          overflow: "hidden",
+                          whiteSpace: "nowrap",
+                          flexGrow: 1,
+                          flexShrink: 1,
+                        }}
+                      >
+                        {acteur.groupeParlementaire.libelle}
+                      </span> */}
+                    </Typography>
+                  </Box>
+                </Tooltip>
+              )}
+              {mandatAcheve && (
                 <Chip
-                  label="Gouv."
+                  label="Mandat achevé"
                   size="small"
                   sx={{
-                    bgcolor: "#dbeafe",
-                    color: "#1e40af",
+                    bgcolor: "grey.200",
+                    color: "grey.800",
                     fontWeight: 600,
                     fontSize: "0.6rem",
                     textTransform: "uppercase",
@@ -165,58 +197,42 @@ export function ActeurCardWithData<RootComponent extends React.ElementType>(
                     "& .MuiChip-label": { px: 0.7 },
                   }}
                 />
-              </Tooltip>
-            )}
-          </Stack>
-          {showCirconscription && acteur.mandatPrincipal && (
-            <Typography variant="body2" fontWeight="light">
-              {acteur.mandatPrincipal.numCirco}e Circ{" "}
-              {acteur.mandatPrincipal.departement}
-            </Typography>
-          )}
-          {acteur.groupeParlementaire && (
-            <Tooltip title={acteur.groupeParlementaire.libelle}>
-              <Box sx={{ display: "flex", alignItems: "center" }}>
-                <CircleDiv
-                  color={acteur.groupeParlementaire.couleurAssociee || "gray"}
-                  size={groupColorSize === "small" ? 10 : 12}
-                />
-                <Typography
+              )}
+              {senateur && (
+                <Chip
+                  label={acteur.civ === "Mme" ? "Sénatrice" : "Sénateur"}
+                  size="small"
                   sx={{
-                    ml: 0.7,
-                    lineHeight: "18px",
-                    display: "flex",
-                    minWidth: 0,
+                    bgcolor: "grey.200",
+                    color: "grey.800",
+                    fontWeight: 600,
+                    fontSize: "0.6rem",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.05em",
+                    height: 16,
+                    "& .MuiChip-label": { px: 0.7 },
                   }}
-                  variant="caption"
-                  fontWeight="regular"
-                >
-                  <span
-                    style={{
-                      flexShrink: 0,
-                      flexGrow: 1,
-                      marginRight: 4,
+                />
+              )}
+              {auGouvernement && (
+                <Tooltip title="Membre du gouvernement (mandat de député suspendu)">
+                  <Chip
+                    label="Gouv."
+                    size="small"
+                    sx={{
+                      bgcolor: "#dbeafe",
+                      color: "#1e40af",
+                      fontWeight: 600,
+                      fontSize: "0.6rem",
+                      textTransform: "uppercase",
+                      letterSpacing: "0.05em",
+                      height: 16,
+                      "& .MuiChip-label": { px: 0.7 },
                     }}
-                  >
-                    {acteur.groupeParlementaire.libelleAbrev}{" "}
-                    {/* {acteur.groupeParlementaire.libelleAbrev &&
-                      acteur.groupeParlementaire.libelle &&
-                      ":"} */}
-                  </span>
-                  {/* <span
-                    style={{
-                      textOverflow: "ellipsis",
-                      overflow: "hidden",
-                      whiteSpace: "nowrap",
-                      flexGrow: 1,
-                      flexShrink: 1,
-                    }}
-                  >
-                    {acteur.groupeParlementaire.libelle}
-                  </span> */}
-                </Typography>
-              </Box>
-            </Tooltip>
+                  />
+                </Tooltip>
+              )}
+            </Stack>
           )}
         </Box>
       </Box>
