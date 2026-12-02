@@ -47,8 +47,10 @@ export default function DernieresPrisesDeParole(props: {
 
   return (
     <Box sx={{ mt: 5 }}>
+      {/* Pas toutes ses prises de parole : seulement celles qu'on peut
+          regarder, calées sur l'instant où il parle (une par sujet). */}
       <Typography variant="subtitle1" fontWeight="bold" component="h2">
-        Ses dernières prises de parole en hémicycle
+        Ses dernières interventions en vidéo
       </Typography>
 
       <Stack
