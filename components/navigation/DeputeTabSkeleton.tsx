@@ -97,16 +97,23 @@ export function DeputeActivitySkeleton() {
             <Stack direction="row" spacing={2} sx={{ mb: 1 }}>
               <Skeleton width={140} /><Skeleton width={110} /><Skeleton width={120} />
             </Stack>
-            <Skeleton variant="rounded" height={168} />
+            {/* Le bloc entier fait la hauteur de l'activité hebdomadaire :
+                448 px, 494 sur téléphone où les légendes passent à la ligne. */}
+            <Skeleton variant="rounded" sx={{ height: { xs: 187, sm: 164 } }} />
           </Box>
         ))}
+        {/* Statistiques : titre, ligne « Calculé le… », puis huit cartes de
+            190 px dans la même grille que les vraies. */}
         <Box sx={{ mt: 5 }}>
           <TitleRow />
+          <Skeleton width="60%" height={19} sx={{ mt: -0.5 }} />
+          {/* Sur téléphone, la ligne « Calculé le… » tient sur deux. */}
+          <Skeleton width="35%" height={20} sx={{ display: { xs: "block", sm: "none" } }} />
           <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 2, mt: 2 }}>
-            {[0, 1, 2, 3, 4, 5].map(index => (
-              <Box key={index} sx={{ bgcolor: "grey.100", borderRadius: 2, p: 2 }}>
-                <Skeleton width="40%" height={64} /><Skeleton width="85%" />
-                <Skeleton variant="rounded" height={64} sx={{ my: 1 }} /><Skeleton width="75%" />
+            {[0, 1, 2, 3, 4, 5, 6, 7].map(index => (
+              <Box key={index} sx={{ bgcolor: "grey.100", borderRadius: 2, p: 2, height: 190 }}>
+                <Skeleton width="40%" height={30} /><Skeleton width="85%" height={36} />
+                <Skeleton variant="rounded" height={48} sx={{ my: 1 }} /><Skeleton width="75%" />
               </Box>
             ))}
           </Box>
