@@ -22,7 +22,8 @@ import {
   type ContextePlacement,
   type Rect,
 } from "./geometrie";
-import type { EtatPoints, EtatReplay } from "./etat";
+import type { EtatPoints } from "./etat";
+import { useReplay } from "./useReplay";
 import type { TempsForts } from "./types";
 
 /** Pastilles de dossiers, dans le repère de la scène : centre du rond et côté d'ouverture. */
@@ -46,6 +47,8 @@ const HAUT_CARTE_SCENE = 468;
 type Props = {
   donnees: TempsForts;
   recherche: React.ReactNode;
+  /** Ondes de réaction : les points du groupe qui réagit s'allument. Désactivées par défaut. */
+  reactions?: boolean;
 };
 
 function useLargeur(ref: React.RefObject<HTMLElement | null>): number {
@@ -110,22 +113,27 @@ function positionCarte(c: Cadre): { x: number; y: number } {
   };
 }
 
-/** Étape 1 : instantané fixe, deux citations de la première séance. */
-function etatInitial(d: TempsForts): EtatReplay {
-  const premieres = d.etapes.filter((e) => e.type === "citation").slice(0, 2);
-  const emplacements = premieres.map((e, i) =>
-    e.type === "citation" ? { id: i + 1, citation: e.citation, seance: e.seance, phase: "in" as const } : null
-  );
-  return {
-    seance: 0,
-    dossier: d.seances[0]?.dossier ?? null,
-    emplacements: [emplacements[0] ?? null, emplacements[1] ?? null],
-    vote: null,
-    onde: null,
-  };
+/**
+ * Vrai si la hero est réellement à l'écran : desktop (md, 900 px) et onglet
+ * visible. Sur mobile elle est masquée en CSS, le replay ne doit pas tourner.
+ */
+function useActif(): boolean {
+  const [actif, setActif] = React.useState(false);
+  React.useEffect(() => {
+    const mq = window.matchMedia("(min-width: 900px)");
+    const maj = () => setActif(mq.matches && !document.hidden);
+    maj();
+    mq.addEventListener("change", maj);
+    document.addEventListener("visibilitychange", maj);
+    return () => {
+      mq.removeEventListener("change", maj);
+      document.removeEventListener("visibilitychange", maj);
+    };
+  }, []);
+  return actif;
 }
 
-export default function HeroHemicycle({ donnees, recherche }: Props) {
+export default function HeroHemicycle({ donnees, recherche, reactions = false }: Props) {
   const conteneur = React.useRef<HTMLDivElement>(null);
   const largeur = useLargeur(conteneur);
   const cadre = React.useMemo(() => cadrePour(largeur), [largeur]);
@@ -137,9 +145,9 @@ export default function HeroHemicycle({ donnees, recherche }: Props) {
     [donnees.groupes]
   );
 
-  const etat = React.useMemo(() => etatInitial(donnees), [donnees]);
-  const derive = 0;
+  const actif = useActif();
   const sourdine = false;
+  const { etat, derive } = useReplay(donnees, { actif, sourdine, reduit, reactions });
 
   const etatPoints: EtatPoints = React.useMemo(() => {
     if (etat.vote && etat.vote.phase !== "release") {
@@ -149,8 +157,17 @@ export default function HeroHemicycle({ donnees, recherche }: Props) {
       .filter((e) => e && e.phase !== "out")
       .map((e) => donnees.citations[e!.citation].orateur.siege)
       .sort((a, b) => a - b);
-    return { mode: "repos", parlants, onde: null, liberation: etat.vote?.phase === "release" };
-  }, [etat, donnees]);
+    let onde: { groupe: number; ancre: number } | null = null;
+    if (reactions && etat.onde?.active) {
+      // L'onde part du siège de l'orateur, ramené dans le bloc du groupe qui réagit.
+      const duGroupe = sieges.filter((s) => s.g === etat.onde!.groupe);
+      if (duGroupe.length) {
+        const ancre = Math.max(duGroupe[0].ord, Math.min(duGroupe[duGroupe.length - 1].ord, etat.onde.depuis));
+        onde = { groupe: etat.onde.groupe, ancre };
+      }
+    }
+    return { mode: "repos", parlants, onde, liberation: etat.vote?.phase === "release" };
+  }, [etat.vote, etat.emplacements, etat.onde, donnees, reactions, sieges]);
 
   // Placement des bulles, mémorisé par bulle et par largeur.
   const placements = React.useRef(new Map<string, Rect>());
@@ -180,6 +197,11 @@ export default function HeroHemicycle({ donnees, recherche }: Props) {
       }
       posees.push(rect);
       sorties[k] = { cle: e.id, rect, sx: p.x, sy: p.y };
+    });
+    // On oublie les bulles parties.
+    const vivantes = new Set(sorties.map((b) => (b ? `${b.cle}-${cadre.largeur}` : "")));
+    placements.current.forEach((_, cle) => {
+      if (!vivantes.has(cle)) placements.current.delete(cle);
     });
     return sorties;
   }, [etat.emplacements, etat.dossier, cadre, donnees, sieges]);
