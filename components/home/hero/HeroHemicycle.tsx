@@ -7,6 +7,9 @@ import BulleCitation, { LARGEUR_BULLE, TraitBulle } from "./BulleCitation";
 import CarteScrutin, { HAUTEUR_CARTE, LARGEUR_CARTE } from "./CarteScrutin";
 import PastilleDossier, { largeurCapsule } from "./PastilleDossier";
 import LegendeTempsForts from "./LegendeTempsForts";
+import ExemplesRecherche from "./ExemplesRecherche";
+import SearchBar, { type EtatRecherche } from "../SearchBar";
+import { exemplesRecherche, siegeActeur } from "./recherche";
 import {
   SCENE,
   cadrePour,
@@ -46,7 +49,6 @@ const HAUT_CARTE_SCENE = 468;
 
 type Props = {
   donnees: TempsForts;
-  recherche: React.ReactNode;
   /** Ondes de réaction : les points du groupe qui réagit s'allument. Désactivées par défaut. */
   reactions?: boolean;
 };
@@ -133,7 +135,9 @@ function useActif(): boolean {
   return actif;
 }
 
-export default function HeroHemicycle({ donnees, recherche, reactions = false }: Props) {
+const RECHERCHE_INACTIVE: EtatRecherche = { actif: false, acteur: null, dossier: null };
+
+export default function HeroHemicycle({ donnees, reactions = false }: Props) {
   const conteneur = React.useRef<HTMLDivElement>(null);
   const largeur = useLargeur(conteneur);
   const cadre = React.useMemo(() => cadrePour(largeur), [largeur]);
@@ -146,10 +150,23 @@ export default function HeroHemicycle({ donnees, recherche, reactions = false }:
   );
 
   const actif = useActif();
-  const sourdine = false;
+  const [recherche, setRecherche] = React.useState<EtatRecherche>(RECHERCHE_INACTIVE);
+  const sourdine = recherche.actif;
+  const exemples = React.useMemo(() => exemplesRecherche(donnees), [donnees]);
+
+  // Mode recherche : siège du député trouvé, pastille du dossier trouvé.
+  const siegeSurligne = React.useMemo(
+    () => (sourdine && recherche.acteur ? siegeActeur(donnees, sieges, recherche.acteur) : null),
+    [sourdine, recherche.acteur, donnees, sieges]
+  );
+  const dossierSurligne = React.useMemo(
+    () => (sourdine && recherche.dossier ? donnees.dossiers.findIndex((d) => d.uid === recherche.dossier!.uid) : -1),
+    [sourdine, recherche.dossier, donnees.dossiers]
+  );
   const { etat, derive } = useReplay(donnees, { actif, sourdine, reduit, reactions });
 
   const etatPoints: EtatPoints = React.useMemo(() => {
+    if (sourdine) return { mode: "sourdine", surligne: siegeSurligne };
     if (etat.vote && etat.vote.phase !== "release") {
       return { mode: "vote", positions: donnees.scrutins[etat.vote.scrutin].positions };
     }
@@ -167,7 +184,7 @@ export default function HeroHemicycle({ donnees, recherche, reactions = false }:
       }
     }
     return { mode: "repos", parlants, onde, liberation: etat.vote?.phase === "release" };
-  }, [etat.vote, etat.emplacements, etat.onde, donnees, reactions, sieges]);
+  }, [sourdine, siegeSurligne, etat.vote, etat.emplacements, etat.onde, donnees, reactions, sieges]);
 
   // Placement des bulles, mémorisé par bulle et par largeur.
   const placements = React.useRef(new Map<string, Rect>());
@@ -257,7 +274,7 @@ export default function HeroHemicycle({ donnees, recherche, reactions = false }:
                 gauche={gauche(cadre, x - 24)}
                 y={y}
                 cote={cote}
-                actif={!sourdine && etat.dossier === i}
+                actif={sourdine ? dossierSurligne === i : etat.dossier === i}
                 sourdine={sourdine}
                 derive={{ dx, dy }}
                 reduit={reduit}
@@ -334,8 +351,22 @@ export default function HeroHemicycle({ donnees, recherche, reactions = false }:
           transform: "translateX(-50%)",
         }}
       >
-        {recherche}
+        <SearchBar
+          variante="hero"
+          onEtatChange={setRecherche}
+          exemples={<ExemplesRecherche exemples={exemples} reduit={reduit} />}
+        />
       </Box>
+
+      {siegeSurligne !== null && recherche.acteur && (
+        <EtiquetteSiege
+          cadre={cadre}
+          point={siegeAEcran(cadre, sieges[siegeSurligne], 40)}
+          texte={`${recherche.acteur.prenom} ${recherche.acteur.nom} · ${
+            donnees.groupes[sieges[siegeSurligne].g]?.abrev ?? recherche.acteur.groupeParlementaire?.libelleAbrev ?? ""
+          }`}
+        />
+      )}
 
       {seance && (
         <Box
@@ -352,6 +383,32 @@ export default function HeroHemicycle({ donnees, recherche, reactions = false }:
           <LegendeTempsForts seance={seance.libelle} nbSeances={donnees.seances.length} />
         </Box>
       )}
+    </Box>
+  );
+}
+
+/** Étiquette « Nom · GROUPE » au-dessus du siège allumé en mode recherche. */
+function EtiquetteSiege({ cadre, point, texte }: { cadre: Cadre; point: { x: number; y: number }; texte: string }) {
+  return (
+    <Box
+      aria-hidden="true"
+      sx={{
+        position: "absolute",
+        zIndex: 4,
+        transform: "translate(-50%, -100%)",
+        p: "4px 10px",
+        borderRadius: "8px",
+        bgcolor: "#111827",
+        color: "#FFFFFF",
+        fontSize: 12,
+        lineHeight: "16px",
+        fontWeight: 600,
+        whiteSpace: "nowrap",
+        pointerEvents: "none",
+      }}
+      style={{ left: gauche(cadre, point.x), top: Math.round(point.y - 24) }}
+    >
+      {texte}
     </Box>
   );
 }

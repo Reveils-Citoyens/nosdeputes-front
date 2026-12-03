@@ -59,13 +59,27 @@ function isActeur(
 const emptyOptions = [] as const;
 
 
+export type EtatRecherche = {
+  /** Champ focalisé ou non vide. */
+  actif: boolean;
+  /** Député à montrer : l'option survolée, sinon le premier résultat. */
+  acteur: ActeurSearchResult | null;
+  /** Dossier à montrer, même règle. */
+  dossier: DossierSearchResult | null;
+};
+
 type SearchBarProps = {
   /** « hero » : 620 × 60 dans la hero de l'accueil, sans ligne d'exemple. */
   variante?: "defaut" | "hero";
+  /** Remplace le texte indicatif tant que le champ est vide (décoratif). */
+  exemples?: React.ReactNode;
+  onEtatChange?: (etat: EtatRecherche) => void;
 };
 
-export default function SearchBar({ variante = "defaut" }: SearchBarProps = {}) {
+export default function SearchBar({ variante = "defaut", exemples, onEtatChange }: SearchBarProps = {}) {
   const hero = variante === "hero";
+  const [focus, setFocus] = React.useState(false);
+  const [survol, setSurvol] = React.useState<ActeurSearchResult | DossierSearchResult | null>(null);
   const router = useRouter();
   const [value, setValue] = React.useState<
     ActeurSearchResult | DossierSearchResult | null
@@ -119,6 +133,15 @@ export default function SearchBar({ variante = "defaut" }: SearchBarProps = {}) 
       [actuersOptions, dossierOptions]
     );
 
+  React.useEffect(() => {
+    if (!onEtatChange) return;
+    const avecTexte = rechercheAssezLongue(inputValue);
+    const courant = survol ?? value;
+    const acteur = courant && isActeur(courant) ? courant : avecTexte ? actuersOptions[0] ?? null : null;
+    const dossier = courant && !isActeur(courant) ? courant : avecTexte && !acteur ? dossierOptions[0] ?? null : null;
+    onEtatChange({ actif: focus || inputValue.length > 0, acteur, dossier });
+  }, [onEtatChange, focus, inputValue, survol, value, actuersOptions, dossierOptions]);
+
   return (
     <Box sx={{ maxWidth: hero ? 620 : 709, width: "100%" }}>
       <Autocomplete
@@ -159,10 +182,14 @@ export default function SearchBar({ variante = "defaut" }: SearchBarProps = {}) 
         openOnFocus={false}
         open={rechercheAssezLongue(inputValue)}
         onChange={(_e, newValue) => setValue(newValue)}
+        onHighlightChange={(_e, option) => setSurvol(option)}
+        onClose={() => setSurvol(null)}
         onInputChange={(_e, newInputValue) => setInputValue(newInputValue)}
         renderInput={(params) => (
           <TextField
             {...params}
+            onFocus={() => setFocus(true)}
+            onBlur={() => setFocus(false)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && rechercheAssezLongue(inputValue)) {
                 e.preventDefault();
@@ -180,12 +207,44 @@ export default function SearchBar({ variante = "defaut" }: SearchBarProps = {}) 
                 "&:hover": {
                   boxShadow: "0px 6px 25px rgba(0, 0, 0, 0.12)",
                 },
+                ...(hero && {
+                  fontSize: 17,
+                  "&.Mui-focused": { boxShadow: "0 0 0 2px #111827, 0 16px 40px rgba(17,24,39,0.16)" },
+                }),
               },
             }}
             fullWidth
-            placeholder="Entrez un code postal, un nom de député ou un nom de dossier législatif"
+            placeholder={
+              exemples ? undefined : "Entrez un code postal, un nom de député ou un nom de dossier législatif"
+            }
+            inputProps={{
+              ...params.inputProps,
+              "aria-label": "Rechercher un député, un code postal ou un dossier législatif",
+            }}
             InputProps={{
               ...params.InputProps,
+              startAdornment: (
+                <>
+                  {params.InputProps.startAdornment}
+                  {exemples && inputValue === "" && (
+                    <Box
+                      aria-hidden="true"
+                      sx={{
+                        position: "absolute",
+                        left: "21px",
+                        right: 56,
+                        top: "50%",
+                        mt: "-12px",
+                        height: 24,
+                        overflow: "hidden",
+                        pointerEvents: "none",
+                      }}
+                    >
+                      {exemples}
+                    </Box>
+                  )}
+                </>
+              ),
               endAdornment: params.InputProps.endAdornment,
             }}
           />

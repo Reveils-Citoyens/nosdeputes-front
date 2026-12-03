@@ -84,6 +84,9 @@ export type TempsForts = {
   citations: CitationTempsFort[];
   scrutins: ScrutinTempsFort[];
   etapes: EtapeTempsFort[];
-  /** Siège de chaque député actif (uid → index), pour le mode recherche. */
+  /**
+   * Siège généré de chaque député actif, indexé par son numéro de siège AN
+   * (placeHemicycle → index), pour le mode recherche.
+   */
   placement: Record<string, number>;
 };

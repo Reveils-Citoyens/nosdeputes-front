@@ -16,6 +16,8 @@ export type ActeurSearchResult = {
     couleurAssociee: string | null;
   } | null;
   score: number;
+  /** Numéro de siège dans l'hémicycle (mandat AN L17), tel que publié par l'AN. */
+  placeHemicycle: string | null;
   /** Vrai si tous les mandats ASSEMBLEE (L17) ont une dateFin → ex-député */
   mandatAcheve: boolean;
 };
@@ -143,6 +145,10 @@ export async function searchActeurParNom(
         numCirco: "$mandatAN.election.lieu.numCirco",
         numDepartement: "$mandatAN.election.lieu.numDepartement",
         departement: "$mandatAN.election.lieu.departement",
+        // Valeur brute de l'open data : chaîne, ou objet « xsi:nil » si absente.
+        placeHemicycle: {
+          $cond: [{ $eq: [{ $type: "$mandatAN.mandature.placeHemicycle" }, "string"] }, "$mandatAN.mandature.placeHemicycle", null],
+        },
       },
     },
     // Lookup du groupe parlementaire pour récupérer libellé, abrev, couleur.

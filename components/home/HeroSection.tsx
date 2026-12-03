@@ -17,7 +17,7 @@ export default function HeroSection() {
         <HeroFrame searchContent={<SearchBar />} />
       </Box>
       <Box component="section" aria-label="Accueil" sx={{ display: { xs: "none", md: "block" } }}>
-        <HeroHemicycle donnees={donnees} recherche={<SearchBar variante="hero" />} />
+        <HeroHemicycle donnees={donnees} />
       </Box>
     </>
   );
