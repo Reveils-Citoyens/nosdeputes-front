@@ -1,0 +1,335 @@
+"use client";
+import * as React from "react";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
+import ScenePoints from "./ScenePoints";
+import BulleCitation, { LARGEUR_BULLE, TraitBulle } from "./BulleCitation";
+import CarteScrutin, { HAUTEUR_CARTE, LARGEUR_CARTE } from "./CarteScrutin";
+import PastilleDossier, { largeurCapsule } from "./PastilleDossier";
+import LegendeTempsForts from "./LegendeTempsForts";
+import {
+  SCENE,
+  cadrePour,
+  genererSieges,
+  hauteurBulle,
+  placer,
+  siegeAEcran,
+  trait,
+  versEcran,
+  aleatoire,
+  gauche,
+  type Cadre,
+  type ContextePlacement,
+  type Rect,
+} from "./geometrie";
+import type { EtatPoints, EtatReplay } from "./etat";
+import type { TempsForts } from "./types";
+
+/** Pastilles de dossiers, dans le repère de la scène : centre du rond et côté d'ouverture. */
+const PASTILLES: [number, number, "gauche" | "droite"][] = [
+  [120, 300, "gauche"],
+  [1320, 300, "droite"],
+  [60, 440, "gauche"],
+  [1380, 440, "droite"],
+  [170, 170, "gauche"],
+  [1270, 170, "droite"],
+];
+
+const HAUT_TITRE = 32;
+const HAUT_RECHERCHE = 160;
+const HAUTEUR_RECHERCHE = 60;
+const LARGEUR_RECHERCHE = 620;
+const HAUT_LEGENDE = 600;
+/** Coin haut de la carte de vote, dans la scène (creux de l'hémicycle). */
+const HAUT_CARTE_SCENE = 468;
+
+type Props = {
+  donnees: TempsForts;
+  recherche: React.ReactNode;
+};
+
+function useLargeur(ref: React.RefObject<HTMLElement | null>): number {
+  const [largeur, setLargeur] = React.useState<number>(SCENE.largeur);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setLargeur(el.clientWidth);
+    const ro = new ResizeObserver(([e]) => setLargeur(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return largeur;
+}
+
+function useMouvementReduit(): boolean {
+  const [reduit, setReduit] = React.useState(false);
+  React.useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReduit(mq.matches);
+    const surChangement = () => setReduit(mq.matches);
+    mq.addEventListener("change", surChangement);
+    return () => mq.removeEventListener("change", surChangement);
+  }, []);
+  return reduit;
+}
+
+/** Centre du rond de chaque pastille, à l'écran. */
+function positionsPastilles(c: Cadre) {
+  return PASTILLES.map(([sx, sy, cote]) => {
+    const p = versEcran(c, { x: sx, y: sy });
+    return { x: Math.round(Math.max(32, Math.min(c.largeur - 32, p.x))), y: Math.round(p.y), cote };
+  });
+}
+
+function contextePlacement(c: Cadre, d: TempsForts, dossierActif: number | null): ContextePlacement {
+  const cx = c.largeur / 2;
+  const obstacles = positionsPastilles(c)
+    .slice(0, d.dossiers.length)
+    .map((p, i): Rect => {
+      // La pastille active est ouverte en capsule, vers l'intérieur.
+      const w = i === dossierActif ? largeurCapsule(d.dossiers[i].court) : 48;
+      return { x: p.cote === "gauche" ? p.x - 24 : p.x + 24 - w, y: p.y - 24, w, h: 48 };
+    });
+  return {
+    largeur: c.largeur,
+    hauteur: c.hauteur,
+    haut: 16,
+    zones: [
+      [cx - 480, 20, cx + 480, HAUT_RECHERCHE + HAUTEUR_RECHERCHE + 10],
+      [cx - 220, HAUT_LEGENDE - 8, cx + 220, HAUT_LEGENDE + 44],
+    ],
+    carte: { ...positionCarte(c), w: LARGEUR_CARTE, h: HAUTEUR_CARTE },
+    obstacles,
+  };
+}
+
+function positionCarte(c: Cadre): { x: number; y: number } {
+  return {
+    x: Math.round(c.largeur / 2 - LARGEUR_CARTE / 2),
+    y: Math.round(versEcran(c, { x: SCENE.ancreX, y: HAUT_CARTE_SCENE }).y),
+  };
+}
+
+/** Étape 1 : instantané fixe, deux citations de la première séance. */
+function etatInitial(d: TempsForts): EtatReplay {
+  const premieres = d.etapes.filter((e) => e.type === "citation").slice(0, 2);
+  const emplacements = premieres.map((e, i) =>
+    e.type === "citation" ? { id: i + 1, citation: e.citation, seance: e.seance, phase: "in" as const } : null
+  );
+  return {
+    seance: 0,
+    dossier: d.seances[0]?.dossier ?? null,
+    emplacements: [emplacements[0] ?? null, emplacements[1] ?? null],
+    vote: null,
+    onde: null,
+  };
+}
+
+export default function HeroHemicycle({ donnees, recherche }: Props) {
+  const conteneur = React.useRef<HTMLDivElement>(null);
+  const largeur = useLargeur(conteneur);
+  const cadre = React.useMemo(() => cadrePour(largeur), [largeur]);
+  const reduit = useMouvementReduit();
+  const allure = reduit ? 0.5 : 1;
+
+  const sieges = React.useMemo(
+    () => genererSieges(donnees.groupes.map((g) => g.sieges)),
+    [donnees.groupes]
+  );
+
+  const etat = React.useMemo(() => etatInitial(donnees), [donnees]);
+  const derive = 0;
+  const sourdine = false;
+
+  const etatPoints: EtatPoints = React.useMemo(() => {
+    if (etat.vote && etat.vote.phase !== "release") {
+      return { mode: "vote", positions: donnees.scrutins[etat.vote.scrutin].positions };
+    }
+    const parlants = etat.emplacements
+      .filter((e) => e && e.phase !== "out")
+      .map((e) => donnees.citations[e!.citation].orateur.siege)
+      .sort((a, b) => a - b);
+    return { mode: "repos", parlants, onde: null, liberation: etat.vote?.phase === "release" };
+  }, [etat, donnees]);
+
+  // Placement des bulles, mémorisé par bulle et par largeur.
+  const placements = React.useRef(new Map<string, Rect>());
+  const bulles = React.useMemo(() => {
+    const ctx = contextePlacement(cadre, donnees, etat.dossier);
+    const posees: Rect[] = [];
+    const ordre = [0, 1].sort(
+      (a, b) => (etat.emplacements[a]?.id ?? 0) - (etat.emplacements[b]?.id ?? 0)
+    );
+    const sorties: ({
+      cle: number;
+      rect: Rect;
+      sx: number;
+      sy: number;
+    } | null)[] = [null, null];
+    ordre.forEach((k) => {
+      const e = etat.emplacements[k];
+      if (!e) return;
+      const c = donnees.citations[e.citation];
+      const s = sieges[c.orateur.siege];
+      const p = siegeAEcran(cadre, s, 26);
+      const cle = `${e.id}-${cadre.largeur}`;
+      let rect = placements.current.get(cle);
+      if (!rect) {
+        rect = placer(ctx, p.x, p.y, LARGEUR_BULLE, hauteurBulle(c.texte, c.didascalie), posees);
+        placements.current.set(cle, rect);
+      }
+      posees.push(rect);
+      sorties[k] = { cle: e.id, rect, sx: p.x, sy: p.y };
+    });
+    return sorties;
+  }, [etat.emplacements, etat.dossier, cadre, donnees, sieges]);
+
+  const carte = positionCarte(cadre);
+  const pastilles = positionsPastilles(cadre);
+  const seance = donnees.seances[etat.seance];
+
+  return (
+    <Box
+      ref={conteneur}
+      sx={{ position: "relative", width: "100%", height: SCENE.hauteur, overflow: "hidden", bgcolor: "#FFFFFF" }}
+    >
+      {/* Rendue dès le serveur : la hero s'ouvre en pleine action, jamais vide. */}
+      <Box sx={{ position: "absolute", inset: 0 }}>
+          <ScenePoints
+            sieges={sieges}
+            groupes={donnees.groupes}
+            etat={etatPoints}
+            cadre={cadre}
+            allure={allure}
+            reduit={reduit}
+          />
+
+          {bulles.map((b, k) => {
+            if (!b) return null;
+            const e = etat.emplacements[k]!;
+            const c = donnees.citations[e.citation];
+            const t = trait(b.sx, b.sy, b.rect);
+            const visible = !sourdine && e.phase === "in";
+            return (
+              <TraitBulle
+                key={`t${b.cle}`}
+                gauche={gauche(cadre, b.sx)}
+                y={b.sy}
+                longueur={t.longueur}
+                angle={t.angle}
+                couleur={donnees.groupes[c.orateur.groupe].couleur}
+                visible={visible}
+              />
+            );
+          })}
+
+          {donnees.dossiers.slice(0, PASTILLES.length).map((d, i) => {
+            const { x, y, cote } = pastilles[i];
+            const r = aleatoire(derive * 31 + i * 7 + 1);
+            const dx = reduit ? 0 : Math.round((r() - 0.5) * 12);
+            const dy = reduit ? 0 : Math.round((r() - 0.5) * 12);
+            return (
+              <PastilleDossier
+                key={d.uid}
+                dossier={d}
+                gauche={gauche(cadre, x - 24)}
+                y={y}
+                cote={cote}
+                actif={!sourdine && etat.dossier === i}
+                sourdine={sourdine}
+                derive={{ dx, dy }}
+                reduit={reduit}
+              />
+            );
+          })}
+
+          {etat.vote && (
+            <CarteScrutin
+              key={etat.vote.id}
+              scrutin={donnees.scrutins[etat.vote.scrutin]}
+              phase={sourdine ? "release" : etat.vote.phase}
+              gauche={gauche(cadre, carte.x)}
+              y={carte.y}
+              reduit={reduit}
+            />
+          )}
+
+          {bulles.map((b, k) => {
+            if (!b) return null;
+            const e = etat.emplacements[k]!;
+            const c = donnees.citations[e.citation];
+            const g = donnees.groupes[c.orateur.groupe];
+            return (
+              <BulleCitation
+                key={b.cle}
+                rect={b.rect}
+                gauche={gauche(cadre, b.rect.x)}
+                phase={sourdine ? "out" : e.phase}
+                couleur={g.couleur}
+                initiales={c.orateur.initiales}
+                nom={c.orateur.nom}
+                groupe={g.abrev}
+                quand={donnees.seances[e.seance].court}
+                texte={c.texte}
+                didascalie={c.didascalie}
+                url={c.url}
+                reduit={reduit}
+              />
+            );
+          })}
+      </Box>
+
+      <Box
+        sx={{
+          position: "absolute",
+          zIndex: 3,
+          top: HAUT_TITRE,
+          left: "50%",
+          width: 960,
+          maxWidth: "calc(100% - 64px)",
+          transform: "translateX(-50%)",
+          textAlign: "center",
+          transition: "opacity 300ms ease",
+        }}
+        style={{ opacity: sourdine ? 0.35 : 1 }}
+      >
+        <Typography
+          variant="h1"
+          sx={{ m: 0, fontSize: 44, lineHeight: "52px", fontWeight: 700, letterSpacing: "-0.02em", color: "#111827" }}
+        >
+          Tout comprendre au travail de nos représentants à l&apos;Assemblée nationale
+        </Typography>
+      </Box>
+
+      <Box
+        sx={{
+          position: "absolute",
+          zIndex: 5,
+          top: HAUT_RECHERCHE,
+          left: "50%",
+          width: LARGEUR_RECHERCHE,
+          maxWidth: "calc(100% - 32px)",
+          transform: "translateX(-50%)",
+        }}
+      >
+        {recherche}
+      </Box>
+
+      {seance && (
+        <Box
+          sx={{
+            position: "absolute",
+            zIndex: 3,
+            top: HAUT_LEGENDE,
+            left: 0,
+            right: 0,
+            transition: "opacity 300ms ease",
+          }}
+          style={{ opacity: sourdine ? 0.35 : 1 }}
+        >
+          <LegendeTempsForts seance={seance.libelle} nbSeances={donnees.seances.length} />
+        </Box>
+      )}
+    </Box>
+  );
+}

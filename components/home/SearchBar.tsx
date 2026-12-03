@@ -59,7 +59,13 @@ function isActeur(
 const emptyOptions = [] as const;
 
 
-export default function SearchBar() {
+type SearchBarProps = {
+  /** « hero » : 620 × 60 dans la hero de l'accueil, sans ligne d'exemple. */
+  variante?: "defaut" | "hero";
+};
+
+export default function SearchBar({ variante = "defaut" }: SearchBarProps = {}) {
+  const hero = variante === "hero";
   const router = useRouter();
   const [value, setValue] = React.useState<
     ActeurSearchResult | DossierSearchResult | null
@@ -114,13 +120,13 @@ export default function SearchBar() {
     );
 
   return (
-    <Box sx={{ maxWidth: 709, width: "100%" }}>
+    <Box sx={{ maxWidth: hero ? 620 : 709, width: "100%" }}>
       <Autocomplete
         // Identifiant fixe plutôt que dérivé de `useId` : celui-ci encode la
         // position dans l'arbre React, qui diffère entre le rendu serveur en
         // flux et l'hydratation, d'où une erreur d'hydratation sur l'`id` de
         // l'input. Même raison que dans NavSearchBar.
-        id="recherche-accueil"
+        id={hero ? "recherche-accueil-hero" : "recherche-accueil"}
         // Le thème donne un fond gris à tous les Autocomplete (filtres de
         // /deputes) : derrière ce champ arrondi, il dépassait en carré.
         sx={{ bgcolor: "transparent" }}
@@ -166,8 +172,8 @@ export default function SearchBar() {
             sx={{
               "&&& .MuiInputBase-root": {
                 bgcolor: "#fff",
-                height: 68,
-                borderRadius: 34,
+                height: hero ? 60 : 68,
+                borderRadius: hero ? 30 : 34,
                 pl: 2,
                 pr: 1,
                 boxShadow: "0px 4px 20px rgba(0, 0, 0, 0.08)",
@@ -241,9 +247,11 @@ export default function SearchBar() {
           );
         }}
       />
-      <Typography variant="caption" sx={{ mt: 2 }} fontWeight="light">
-        Ex. Yaël Braun-Pivet, Loi Finance, 59650...
-      </Typography>
+      {!hero && (
+        <Typography variant="caption" sx={{ mt: 2 }} fontWeight="light">
+          Ex. Yaël Braun-Pivet, Loi Finance, 59650...
+        </Typography>
+      )}
     </Box>
   );
 }
