@@ -85,6 +85,8 @@ describe("candidatsSeance", () => {
   it("écarte la présidence, le Gouvernement et les passages sans réaction", () => {
     expect(candidatsSeance([p({ orateur: "" })], estDepute, 11)).toHaveLength(0);
     expect(candidatsSeance([p({ estPresident: true })], estDepute, 11)).toHaveLength(0);
+    expect(candidatsSeance([p({ orateur: "Mme la présidente" })], estDepute, 11)).toHaveLength(0);
+    expect(candidatsSeance([p({ orateur: "M. le président de la commission des lois" })], estDepute, 11)).toHaveLength(1);
     expect(candidatsSeance([p({ acteurRefUid: "PA-MIN" })], estDepute, 11)).toHaveLength(0);
     expect(candidatsSeance([p({ texte: "Ce texte protège enfin les locataires les plus modestes." })], estDepute, 11)).toHaveLength(0);
   });

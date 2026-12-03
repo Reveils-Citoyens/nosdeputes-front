@@ -10,6 +10,7 @@ import { getInterventionsAN } from "@/data/mongo/interventionsAN";
 import { getScrutinVotesAN } from "@/data/mongo/votesScrutinAN";
 import { dossierDuScrutin } from "@/data/mongo/votesActeurAN";
 import { liste, valeur } from "@/data/mongo/conversionAN";
+import { compteRenduDeLaReunion } from "@/data/mongo/debatsAN";
 import type { DeputeHemicycle, GroupeRef, ParagrapheSeance, ScrutinSeance } from "./selection";
 
 const API = () => process.env.NEXT_PUBLIC_TRICOTEUSES_API_URL ?? "";
@@ -110,7 +111,8 @@ export async function deputesEnExercice(): Promise<{ deputes: DeputeHemicycle[];
 export type SeanceSource = {
   uid: string;
   debut: string;
-  crUid: string;
+  /** Null si aucun compte rendu fiable : la séance ne peut apporter que des votes. */
+  crUid: string | null;
   /** Rang de la séance dans la journée (1re, 2e, 3e), pour les scrutins sans séance. */
   quantieme: number | null;
   pointsOdj: { objet: string; dossierRef: string }[];
@@ -142,7 +144,7 @@ export async function dernieresSeances(nombre: number, maintenant: Date): Promis
     }
     if (reunions.length) {
       const uids = reunions.map((r) => r.uid);
-      const [details, crs] = await Promise.all([
+      const [details, crsDesSeances] = await Promise.all([
         db
           .collection("reunions")
           .find(
@@ -153,17 +155,36 @@ export async function dernieresSeances(nombre: number, maintenant: Date): Promis
         db.collection("comptes_rendus").find({ seanceRef: { $in: uids } }, { projection: { _id: 0, uid: 1, seanceRef: 1 } }).toArray(),
       ]);
       const parUid = new Map(details.map((d) => [String(d.uid), d]));
-      const crParSeance = new Map(crs.map((c) => [valeur(c.seanceRef) ?? "", String(c.uid)]));
+      const crParSeance = new Map(crsDesSeances.map((c) => [valeur(c.seanceRef) ?? "", String(c.uid)]));
+      // La réunion désigne parfois à tort un compte rendu d'un autre jour (cf.
+      // compteRenduDeLaReunion) : on vérifie ceux qu'elle désigne.
+      const refs = [...new Set(details.map((d) => valeur(d.compteRenduRef)).filter((x): x is string => !!x))];
+      const crsDesignes = new Map(
+        (
+          await db
+            .collection("comptes_rendus")
+            .find({ uid: { $in: refs } }, { projection: { _id: 0, uid: 1, seanceRef: 1, "metadonnees.dateSeance": 1 } })
+            .toArray()
+        ).map((c) => [String(c.uid), c])
+      );
       const seances = reunions
-        .map((r): SeanceSource | null => {
+        .map((r): SeanceSource => {
           const d = parUid.get(r.uid) ?? {};
-          const crUid = crParSeance.get(r.uid) ?? valeur(objet(d).compteRenduRef);
-          if (!crUid) return null;
+          const ref = valeur(objet(d).compteRenduRef);
+          const designe = ref ? crsDesignes.get(ref) : undefined;
+          // Désigné mais absent de la base : transcription provisoire, l'API l'a.
+          const refFiable = ref && (!designe || compteRenduDeLaReunion(designe as Brut, { uid: r.uid, timeStampDebut: r.timeStampDebut }));
+          const crUid = crParSeance.get(r.uid) ?? (refFiable ? ref : null);
           return {
             uid: r.uid,
             debut: r.timeStampDebut,
             crUid,
-            quantieme: null,
+            // Rang dans la journée, comme « quantieme » côté API.
+            quantieme:
+              reunions
+                .filter((x) => x.timeStampDebut.slice(0, 10) === r.timeStampDebut.slice(0, 10))
+                .sort((a, b) => a.timeStampDebut.localeCompare(b.timeStampDebut))
+                .findIndex((x) => x.uid === r.uid) + 1 || null,
             pointsOdj: liste(objet(objet(objet(d).ODJ).pointsODJ).pointODJ as unknown[]).flatMap((p) =>
               liste(objet(objet(p).dossiersLegislatifsRefs).dossierRef as unknown[])
                 .map((x) => valeur(x))
@@ -171,8 +192,7 @@ export async function dernieresSeances(nombre: number, maintenant: Date): Promis
                 .map((dossierRef) => ({ objet: valeur(objet(p).objet) ?? "", dossierRef }))
             ),
           };
-        })
-        .filter((s): s is SeanceSource => !!s);
+        });
       if (seances.length) return seances;
     }
   } catch (erreur) {
@@ -273,13 +293,25 @@ export async function scrutinsDesSeances(seances: SeanceSource[]): Promise<Map<s
           dossierRefUid: dossierDuScrutin(s as Brut, points.get(seance) ?? []),
         });
       });
-      return resultat;
     }
   } catch (erreur) {
     console.warn("tempsForts: scrutins illisibles dans la base, repli sur l'API", erreur);
   }
 
-  // API : pas de filtre par date utilisable, on remonte les plus récents.
+  // Séances sans scrutin dans la base : la base est importée la nuit, les
+  // votes du jour ne sont encore que dans l'API.
+  const manquantes = seances.filter((s) => resultat.get(s.uid)!.length === 0);
+  if (!manquantes.length) return resultat;
+  try {
+    await completerParApi(manquantes, resultat);
+  } catch (erreur) {
+    console.warn("tempsForts: scrutins illisibles dans l'API", erreur);
+  }
+  return resultat;
+}
+
+async function completerParApi(seances: SeanceSource[], resultat: Map<string, ScrutinSeance[]>) {
+  // Pas de filtre par date utilisable : on remonte les plus récents.
   const plusAncien = jour([...seances].sort((a, b) => a.debut.localeCompare(b.debut))[0].debut);
   type ScrutinApi = {
     uid: string; numero: string | null; titre: string | null; dateScrutin: string | null; quantiemeJourSeance: string | null;
@@ -316,7 +348,6 @@ export async function scrutinsDesSeances(seances: SeanceSource[]): Promise<Map<s
       dossierRefUid: s.dossierRefUid,
     });
   });
-  return resultat;
 }
 
 /**

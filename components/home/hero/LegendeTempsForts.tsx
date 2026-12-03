@@ -120,8 +120,8 @@ export default function LegendeTempsForts({ seance, nbSeances }: Props) {
         >
           <Box sx={{ fontSize: 14, fontWeight: 700, color: ENCRE }}>Comment sont choisis ces temps forts</Box>
           <div>
-            Les {nbSeances} dernières séances plénières sont rejouées en accéléré. La sélection est
-            automatique, aucune n&apos;est faite à la main.
+            Les {nbSeances} dernières séances plénières dont le compte rendu est publié sont rejouées en
+            accéléré. La sélection est automatique, aucune n&apos;est faite à la main.
           </div>
           <div>
             <Box component="span" sx={{ fontWeight: 600, color: ENCRE }}>Citations</Box> : interventions

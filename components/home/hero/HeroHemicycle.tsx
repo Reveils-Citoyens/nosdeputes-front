@@ -101,7 +101,8 @@ function contextePlacement(c: Cadre, d: TempsForts, dossierActif: number | null)
     haut: 16,
     zones: [
       [cx - 480, 20, cx + 480, HAUT_RECHERCHE + HAUTEUR_RECHERCHE + 10],
-      [cx - 220, HAUT_LEGENDE - 8, cx + 220, HAUT_LEGENDE + 44],
+      // Pastille de séance et lien « Comment c'est choisi ? » : ~560 px.
+      [cx - 290, HAUT_LEGENDE - 8, cx + 290, HAUT_LEGENDE + 44],
     ],
     carte: { ...positionCarte(c), w: LARGEUR_CARTE, h: HAUTEUR_CARTE },
     obstacles,

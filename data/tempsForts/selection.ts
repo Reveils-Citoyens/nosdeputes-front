@@ -102,6 +102,8 @@ export type CandidatCitation = {
 const PROCEDURE =
   /^(la parole est|je mets aux voix|je suis saisie?|l['’]amendement|les amendements|avis|défavorable|favorable|sagesse|retiré|rappel au règlement|la séance est|je vous remercie|merci)\b|\b(je demande|nous demandons|demande) (une|la) suspension\b|\brappel au règlement\b/i;
 
+const PRESIDENCE = /^(m\.|mme)\s+(le|la)\s+pr[ée]sidente?$/i;
+
 /** Codes de prise de parole d'un député (cf. estPriseDeParole). */
 const CODES_PAROLE = /^(PAROLE_GENERIQUE|DISC_ARTICLES_4_20|RAP_REGLEMENT_2_2)$/;
 
@@ -136,8 +138,10 @@ export function candidatsSeance(
   const candidats: CandidatCitation[] = [];
   for (const p of paragraphes) {
     if (!p.texte || !p.acteurRefUid || !CODES_PAROLE.test(p.codeGrammaire ?? "")) continue;
-    // Présidence : signalée par l'API, ou orateur sans nom dans notre conversion.
-    if (p.estPresident || !p.orateur?.trim()) continue;
+    // Présidence de séance : signalée par l'API, ou orateur « Mme la
+    // présidente » / « M. le président » dans le compte rendu (pas « M. le
+    // président de la commission », qui s'exprime à un autre titre).
+    if (p.estPresident || !p.orateur?.trim() || PRESIDENCE.test(p.orateur.trim())) continue;
     if (!estDepute(p.acteurRefUid)) continue; // membres du Gouvernement
     // Un seul passage par paragraphe : le plus applaudi ou chahuté.
     let meilleur: CandidatCitation | null = null;

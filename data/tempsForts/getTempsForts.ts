@@ -37,7 +37,7 @@ export async function construireTempsForts(maintenant = new Date()): Promise<Tem
     if (lues.length >= NB_SEANCES) break;
     let paragraphes: Awaited<ReturnType<typeof paragraphesSeance>> = [];
     try {
-      paragraphes = await paragraphesSeance(s.crUid);
+      if (s.crUid) paragraphes = await paragraphesSeance(s.crUid);
     } catch (erreur) {
       console.warn("tempsForts: compte rendu illisible", s.crUid, erreur);
     }
@@ -59,7 +59,7 @@ export async function construireTempsForts(maintenant = new Date()): Promise<Tem
     const lue: SeanceLue = {
       uid: s.uid,
       debut: s.debut,
-      crUid: s.crUid,
+      crUid: s.crUid ?? "",
       dossierPrincipal: principal,
       // Sans dossier, pas de lien vers le débat : la citation est écartée.
       candidats: candidatsSeance(paragraphes, estDepute, hemicycle.groupes.length).filter((c) => c.dossierRefUid ?? principal),
@@ -90,6 +90,6 @@ export async function construireTempsForts(maintenant = new Date()): Promise<Tem
 }
 
 /** Recalculée au plus une fois par heure. Une erreur n'est pas mise en cache. */
-export const getTempsForts = unstable_cache(() => construireTempsForts(), ["hero-temps-forts-v3"], {
+export const getTempsForts = unstable_cache(() => construireTempsForts(), ["hero-temps-forts-v6"], {
   revalidate: 3600,
 });

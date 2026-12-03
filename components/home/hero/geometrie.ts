@@ -186,7 +186,7 @@ export type ContextePlacement = {
   zones: Zone[];
   /** Zone de la carte de vote, peu pénalisée (elle n'est pas toujours là). */
   carte: Rect | null;
-  /** Pastilles de dossiers : à éviter, moins que les zones protégées. */
+  /** Pastilles de dossiers : à éviter autant que les zones protégées. */
   obstacles?: Rect[];
 };
 
@@ -233,7 +233,7 @@ export function placer(
     });
     if (ctx.carte) score += chevauchement(r, ctx.carte) * 0.5;
     ctx.obstacles?.forEach((o) => {
-      score += chevauchement(r, o) * 2;
+      score += chevauchement(r, o) * 3;
     });
     // Une bulle ne doit jamais recouvrir son propre siège.
     if (sx > x - 6 && sx < x + w + 6 && sy > y - 6 && sy < y + h + 6) score += 50000;

@@ -123,7 +123,7 @@ export function assembler(e: Entrees): TempsForts {
         indexDossier(s.dossierPrincipal) ??
         indexDossier(choisies[si][0]?.dossierRefUid ?? null) ??
         indexDossier(scrutinsGardes[si][0]?.dossierRefUid ?? null),
-      url: s.dossierPrincipal ? urlDebat(s.dossierPrincipal, s.crUid, null) : "",
+      url: s.dossierPrincipal && s.crUid ? urlDebat(s.dossierPrincipal, s.crUid, null) : "",
     });
     etapes.push({ type: "seance", seance: si });
 
@@ -177,8 +177,12 @@ export function assembler(e: Entrees): TempsForts {
   };
 }
 
-/** Une séance compte si elle apporte au moins un temps fort. */
-export const seanceUtile = (s: Pick<SeanceLue, "candidats" | "scrutins">) => s.candidats.length > 0 || s.scrutins.length > 0;
+/**
+ * Une séance compte si son compte rendu donne au moins une citation : les
+ * transcriptions arrivent avec un ou deux jours de retard, et des séances
+ * réduites à leurs votes videraient le replay de ses citations.
+ */
+export const seanceUtile = (s: Pick<SeanceLue, "candidats">) => s.candidats.length > 0;
 
 /** Dossier le plus cité par les passages d'une séance, ou son ordre du jour. */
 export function dossierPrincipal(
