@@ -83,14 +83,16 @@ export default function BulleCitation(p: Props) {
         >
           {p.initiales}
         </Box>
-        <Box sx={{ fontSize: 13, fontWeight: 600, whiteSpace: "nowrap" }}>{p.nom}</Box>
+        <Box sx={{ minWidth: 0, fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          {p.nom}
+        </Box>
         <Box
-          sx={{ fontSize: 11, fontWeight: 700, color: "#FFFFFF", px: "8px", py: "2px", borderRadius: 999 }}
+          sx={{ flex: "none", fontSize: 11, fontWeight: 700, color: "#FFFFFF", px: "8px", py: "2px", borderRadius: 999, whiteSpace: "nowrap" }}
           style={{ background: p.couleur }}
         >
           {p.groupe}
         </Box>
-        <Box sx={{ ml: "auto", fontSize: 11, color: "#6B7280", whiteSpace: "nowrap" }}>{p.quand}</Box>
+        <Box sx={{ flex: "none", ml: "auto", fontSize: 11, color: "#6B7280", whiteSpace: "nowrap" }}>{p.quand}</Box>
       </Box>
       <Box sx={{ fontSize: 15, lineHeight: "21px" }}>« {p.texte} »</Box>
       {p.didascalie && (

@@ -8,6 +8,7 @@ import { NavBar } from "@/components/NavBar";
 import { MAIN_NAVIGATION_PAGES, type MainNavigationPath } from "./pageNavigationTarget";
 import { AboutPageSkeleton } from "./MainPageSkeleton";
 import HeroSection from "@/components/home/HeroSection";
+import { tempsFortsDeFixture } from "@/components/home/hero/donnees";
 import { DomainRouteSkeleton, ThemeRouteSkeleton } from "./ThemeRouteSkeleton";
 
 const mainPages = Object.entries(MAIN_NAVIGATION_PAGES) as [MainNavigationPath, string][];
@@ -23,6 +24,8 @@ vi.mock("react", async importOriginal => ({
   useOptimistic: () => [state.target, state.select],
   useTransition: () => [state.pending, state.transition],
 }));
+const tempsForts = vi.hoisted(() => ({ valeur: null as unknown }));
+vi.mock("@/data/tempsForts/getTempsForts", () => ({ getTempsForts: async () => tempsForts.valeur }));
 vi.mock("next/navigation", () => ({
   usePathname: () => state.pathname,
   useRouter: () => ({ push: state.push, replace: state.replace }),
@@ -120,11 +123,21 @@ describe("Feedback immédiat de navigation", () => {
     expect(state.select).toHaveBeenCalledWith({ kind: "home", href: "/", scroll: undefined });
     expect(state.push).toHaveBeenCalledWith("/", { scroll: undefined });
   });
-  it("conserve le véritable champ de recherche dans l'accueil chargé", () => {
-    const html = renderToStaticMarkup(<HeroSection />);
-    expect(html).toContain("Entrez un code postal, un nom de député ou un nom de dossier législatif");
-    expect(html).toContain('role="combobox"');
+  it("conserve le véritable champ de recherche dans l'accueil chargé", async () => {
+    // Avec les temps forts : hémicycle sur desktop, ancienne hero sur mobile.
+    tempsForts.valeur = tempsFortsDeFixture();
+    const html = renderToStaticMarkup(await HeroSection());
+    expect(html).toContain('id="recherche-accueil-hero"');
+    expect(html).toContain('aria-label="Rechercher un député, un code postal ou un dossier législatif"');
     expect(html).toContain("Bienvenue sur le nouveau site NosDéputés.fr");
+    // Sans temps forts : l'ancienne hero seule.
+    tempsForts.valeur = null;
+    vi.stubEnv("NODE_ENV", "production");
+    const sans = renderToStaticMarkup(await HeroSection());
+    vi.unstubAllEnvs();
+    expect(sans).toContain("Entrez un code postal, un nom de député ou un nom de dossier législatif");
+    expect(sans).toContain('role="combobox"');
+    expect(sans).not.toContain("recherche-accueil-hero");
   });
   it("le chargement de À propos montre la page elle-même, statique, sans ébauche", () => {
     const html = renderToStaticMarkup(<AboutPageSkeleton />);

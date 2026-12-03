@@ -6,7 +6,7 @@
  * son index dans cette génération (0 = extrême gauche, 576 = extrême droite).
  */
 
-export type IconeDossier = "logement" | "budget" | "sante" | "travail" | "justice" | "nature";
+export type IconeDossier = "logement" | "budget" | "sante" | "travail" | "justice" | "nature" | "texte";
 
 export type GroupeHemicycle = {
   uid: string;

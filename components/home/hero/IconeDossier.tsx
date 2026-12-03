@@ -39,6 +39,12 @@ const TRACES: Record<Icone, React.ReactNode> = {
       <path d="M5 19l8-8" />
     </>
   ),
+  texte: (
+    <>
+      <path d="M7 3h7l5 5v13H7z" />
+      <path d="M14 3v5h5M10 12h6M10 16h6" />
+    </>
+  ),
 };
 
 export default function IconeDossier({ icone }: { icone: Icone }) {

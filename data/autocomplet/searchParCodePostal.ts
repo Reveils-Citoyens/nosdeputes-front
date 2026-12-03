@@ -161,6 +161,8 @@ export async function searchActeurParCodePostalTricoteuses(
       departement: lieu?.departement ?? null,
       groupeParlementaireUid: mandatGP?.organesRefs?.[0] ?? null,
       groupeParlementaire: null, // enrichi ci-dessous
+      // Absent de cette source : la hero allume alors un siège du bloc du groupe.
+      placeHemicycle: null,
       score: suggestion.score,
       mandatAcheve,
     });
