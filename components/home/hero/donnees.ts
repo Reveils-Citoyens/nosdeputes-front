@@ -13,7 +13,9 @@ export function couleurGroupe(uid: string): string {
 export function tempsFortsDeFixture(): TempsForts {
   const { _note: _ignore, ...brut } = fixture;
   return {
-    ...(brut as unknown as Omit<TempsForts, "groupes">),
+    ...(brut as unknown as Omit<TempsForts, "groupes" | "occupants">),
+    // Noms fictifs absents de la fixture : le survol affiche le groupe seul.
+    occupants: [],
     groupes: brut.groupes.map(
       (g): GroupeHemicycle => ({ ...g, couleur: couleurGroupe(g.uid) })
     ),

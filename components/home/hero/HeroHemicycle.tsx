@@ -8,7 +8,6 @@ import EtiquetteSiege from "./EtiquetteSiege";
 import LegendeTempsForts from "./LegendeTempsForts";
 import ReglagesHero, { useReglages } from "./ReglagesHero";
 import SearchBar, { type EtatRecherche } from "../SearchBar";
-import { siegeActeur } from "./recherche";
 import { VUE, enPourcentage, genererSieges, siegesEcran } from "./geometrie";
 import { useCarrousel } from "./carrousel";
 import type { EtatPoints } from "./etat";
@@ -62,14 +61,12 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
 
   const [recherche, setRecherche] = React.useState<EtatRecherche>(RECHERCHE_INACTIVE);
   const sourdine = recherche.actif;
-  const siegeSurligne = React.useMemo(
-    () => (sourdine && recherche.acteur ? siegeActeur(donnees, sieges, recherche.acteur) : null),
-    [sourdine, recherche.acteur, donnees, sieges]
-  );
+  // Siège sous la souris : il grossit et affiche « Nom [groupe] ».
+  const [survol, setSurvol] = React.useState<number | null>(null);
 
   // Survol ou focus de la carte : le carrousel attend.
-  const [survol, setSurvol] = React.useState(false);
-  const carrousel = useCarrousel(donnees, { actif, pause: sourdine || survol, reduit });
+  const [carteSurvolee, setCarteSurvolee] = React.useState(false);
+  const carrousel = useCarrousel(donnees, { actif, pause: sourdine || carteSurvolee, reduit });
   const evenement = carrousel.evenements[carrousel.index];
 
   // Retour au repos après un vote : les sièges rebasculent de gauche à droite.
@@ -100,14 +97,15 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
   }, [evenement, reactions, reduit, donnees, sieges]);
 
   const etatPoints: EtatPoints = React.useMemo(() => {
-    if (sourdine) return { mode: "sourdine", surligne: siegeSurligne };
+    if (sourdine) return { mode: "sourdine" };
     if (evenement?.type === "scrutin") return { mode: "vote", positions: donnees.scrutins[evenement.index].positions };
     const orateur = evenement?.type === "citation" ? [donnees.citations[evenement.index].orateur.siege] : [];
     return { mode: "repos", parlants: orateur, onde, liberation: apresVote };
-  }, [sourdine, siegeSurligne, evenement, donnees, onde, apresVote]);
+  }, [sourdine, evenement, donnees, onde, apresVote]);
 
   const attenue = { transition: "opacity 300ms ease", opacity: sourdine ? 0.35 : 1 };
-  const siegeTrouve = siegeSurligne !== null ? ecran[siegeSurligne] : null;
+  const siegeSurvole = survol !== null ? ecran[survol] : null;
+  const groupeSurvole = survol !== null ? donnees.groupes[sieges[survol].g] : undefined;
 
   const carte = evenement && (
     <CarteTempsFort
@@ -122,7 +120,7 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
       masque={sourdine}
       onPrecedent={carrousel.precedent}
       onSuivant={carrousel.suivant}
-      onPause={setSurvol}
+      onPause={setCarteSurvolee}
     />
   );
 
@@ -171,16 +169,20 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
       {/* Cadre de l'hémicycle : 1368 × 456 dans la maquette, à l'échelle de la largeur. */}
       <Box sx={{ position: "relative", maxWidth: VUE.largeur, mx: "auto", mt: { xs: 3, md: 1 }, px: { xs: 2, md: 4, lg: 0 } }}>
         <Box sx={{ position: "relative" }}>
-          {/* Rendu dès le serveur : la hero s'ouvre sur un événement, jamais vide. */}
-          <HemicycleSvg sieges={sieges} ecran={ecran} groupes={donnees.groupes} etat={etatPoints} balayage={reglages.balayage} cascade={reglages.cascade} reduit={reduit} />
-          {siegeTrouve && recherche.acteur && (
-            <EtiquetteSiege
-              {...enPourcentage(siegeTrouve.cx, siegeTrouve.cy + siegeTrouve.dy[3])}
-              nom={`${recherche.acteur.prenom} ${recherche.acteur.nom}`}
-              abrev={donnees.groupes[sieges[siegeSurligne!].g]?.abrev ?? recherche.acteur.groupeParlementaire?.libelleAbrev ?? ""}
-              couleur={donnees.groupes[sieges[siegeSurligne!].g]?.couleur ?? "#71717A"}
-            />
-          )}
+          {/* Bloc du seul SVG : l'étiquette s'y place en %, même quand la carte
+              passe dessous et allonge le bloc parent. */}
+          <Box sx={{ position: "relative" }}>
+            {/* Rendu dès le serveur : la hero s'ouvre sur un événement, jamais vide. */}
+            <HemicycleSvg sieges={sieges} ecran={ecran} groupes={donnees.groupes} etat={etatPoints} survol={survol} onSurvol={setSurvol} balayage={reglages.balayage} cascade={reglages.cascade} reduit={reduit} />
+            {siegeSurvole && groupeSurvole && (
+              <EtiquetteSiege
+                {...enPourcentage(siegeSurvole.cx, siegeSurvole.cy)}
+                nom={donnees.occupants[survol!] ?? groupeSurvole.libelle}
+                abrev={groupeSurvole.abrev}
+                couleur={groupeSurvole.couleur}
+              />
+            )}
+          </Box>
           {/* Grand écran : la carte dans le creux de l'hémicycle. Plus étroit, le
               creux devient trop petit : elle passe dessous, dans le flux. */}
           <Box

@@ -90,6 +90,6 @@ export async function construireTempsForts(maintenant = new Date()): Promise<Tem
 }
 
 /** Recalculée au plus une fois par heure. Une erreur n'est pas mise en cache. */
-export const getTempsForts = unstable_cache(() => construireTempsForts(), ["hero-temps-forts-v6"], {
+export const getTempsForts = unstable_cache(() => construireTempsForts(), ["hero-temps-forts-v7"], {
   revalidate: 3600,
 });

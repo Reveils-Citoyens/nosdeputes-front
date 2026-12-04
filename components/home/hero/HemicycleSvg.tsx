@@ -8,15 +8,18 @@ import type { GroupeHemicycle } from "./types";
 export const COULEURS_VOTE = ["#2F855A", "#D64545", "#E3A33B"] as const;
 
 /**
- * États du composant Figma « Siège » (point de 10 px) : Repos, Orateur (16 px
- * et halo de 32 px), Réaction (16 px), Pour / Contre / Abstention (10 px),
- * Non-votant (4 px gris), Recherche (Orateur cerclé de noir), Sourdine (gris).
+ * États du composant Figma « Siège » (point de 10 px) : Repos, Orateur (16 px,
+ * auréole de 40 px), Réaction (16 px), Pour / Contre / Abstention (10 px),
+ * Non-votant (4 px gris), Sourdine (gris). Survol : le point grossit à 16 px.
  */
-type Etat = "repos" | "orateur" | "reaction" | "pour" | "contre" | "abstention" | "nonVotant" | "recherche" | "sourdine";
+type Etat = "repos" | "orateur" | "reaction" | "pour" | "contre" | "abstention" | "nonVotant" | "sourdine";
 
 const GRIS_NON_VOTANT = "#D4D4D8"; // Gray/300
 const GRIS_SOURDINE = "#E4E4E7";
-const ENCRE = "#18181B"; // Gray/900
+/** Échelle d'un point survolé : 16 px, comme l'orateur. */
+const ECHELLE_SURVOL = 1.6;
+/** Distance max (px du viewBox) entre le pointeur et un siège pour le survoler. */
+const PORTEE_SURVOL = 14;
 
 type Visuel = { couleur: "groupe" | string; echelle: number; soulevement: 0 | 1 | 2 | 3; opacite: number; halo: boolean };
 
@@ -30,7 +33,6 @@ const VISUELS: Record<Etat, Visuel> = {
   contre: { couleur: COULEURS_VOTE[1], echelle: 1, soulevement: 0, opacite: 1, halo: false },
   abstention: { couleur: COULEURS_VOTE[2], echelle: 1, soulevement: 0, opacite: 1, halo: false },
   nonVotant: { couleur: GRIS_NON_VOTANT, echelle: 0.4, soulevement: 0, opacite: 1, halo: false },
-  recherche: { couleur: "groupe", echelle: 1.6, soulevement: 3, opacite: 1, halo: true },
   sourdine: { couleur: GRIS_SOURDINE, echelle: 1, soulevement: 0, opacite: 1, halo: false },
 };
 
@@ -41,6 +43,9 @@ type Props = {
   ecran: SiegeEcran[];
   groupes: GroupeHemicycle[];
   etat: EtatPoints;
+  /** Siège sous le pointeur (null : aucun). */
+  survol: number | null;
+  onSurvol: (siege: number | null) => void;
   /** Durée du balayage gauche → droite, en ms : la même vers un vote et vers les couleurs de groupe. */
   balayage: number;
   /**
@@ -58,12 +63,11 @@ const STYLE_BASE = {
   width: "100%",
   height: "auto",
   overflow: "visible",
-  pointerEvents: "none",
   // Points grossis sur petit écran pour rester lisibles une fois réduits.
   "--k": { xs: 1.8, sm: 1.35, md: 1 },
 } as const;
 /**
- * Seul le grossissement est animé (orateur, réaction, recherche : un ou deux
+ * Seul le grossissement est animé (orateur, réaction, survol : un ou deux
  * cercles à la fois). Couleurs et opacité basculent sans interpolation : en
  * SVG, chaque animation se calcule sur le thread principal, et 577 opacités
  * animées en même temps faisaient tomber le vote à une dizaine d'images/s.
@@ -92,20 +96,44 @@ const STYLE_REDUIT = {
  * Pendant un vote, chaque siège bascule d'un coup au bout de son délai : le
  * balayage gauche → droite, sans aucune interpolation.
  */
-function HemicycleSvg({ sieges, ecran, groupes, etat, balayage, cascade, reduit }: Props) {
+function HemicycleSvg({ sieges, ecran, groupes, etat, survol, onSurvol, balayage, cascade, reduit }: Props) {
   const parlants = etat.mode === "repos" ? new Set(etat.parlants) : null;
+
+  // Survol : le siège le plus proche du pointeur, s'il est assez près. Plus
+  // facile à viser qu'un cercle de 10 px. Souris seulement.
+  const svgRef = React.useRef<SVGSVGElement>(null);
+  const survolRef = React.useRef(survol);
+  survolRef.current = survol;
+  const surMouvement = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse" || !svgRef.current) return;
+    const ctm = svgRef.current.getScreenCTM();
+    if (!ctm) return;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+    let meilleur: number | null = null;
+    let distance = PORTEE_SURVOL * PORTEE_SURVOL;
+    for (let i = 0; i < ecran.length; i++) {
+      const d = (ecran[i].cx - p.x) ** 2 + (ecran[i].cy - p.y) ** 2;
+      if (d < distance) {
+        distance = d;
+        meilleur = i;
+      }
+    }
+    if (meilleur !== survolRef.current) onSurvol(meilleur);
+  };
   // Délai d'un siège : sa place gauche → droite, plus son rang dans la tranche.
   // Le dernier siège du dernier rang bascule au bout de la durée du balayage.
   const dernierOrd = Math.max(1, sieges.length - 1);
   const dernierRang = Math.max(1, ...sieges.map((s) => s.rang));
   const delaiBalayage = (s: Siege) =>
     (s.ord / dernierOrd) * balayage * (1 - cascade) + (s.rang / dernierRang) * balayage * cascade;
-  const surligne = etat.mode === "sourdine" ? etat.surligne : null;
 
   return (
     <Box
       component="svg"
+      ref={svgRef}
       aria-hidden="true"
+      onPointerMove={surMouvement}
+      onPointerLeave={() => onSurvol(null)}
       viewBox={`${VUE.x} ${VUE.y} ${VUE.largeur} ${VUE.hauteur}`}
       sx={reduit ? STYLE_REDUIT : STYLE}
     >
@@ -115,7 +143,7 @@ function HemicycleSvg({ sieges, ecran, groupes, etat, balayage, cascade, reduit 
         // Vote et retour au repos : bascule sèche de chaque siège à son délai.
         let discret = false;
         if (etat.mode === "sourdine") {
-          e = i === surligne ? "recherche" : "sourdine";
+          e = "sourdine";
         } else if (etat.mode === "vote") {
           e = POSITIONS[Number(etat.positions[i] ?? 3)] ?? "nonVotant";
           delai = delaiBalayage(s);
@@ -137,10 +165,10 @@ function HemicycleSvg({ sieges, ecran, groupes, etat, balayage, cascade, reduit 
             etat={e}
             delai={reduit ? 0 : Math.round(delai)}
             discret={discret}
+            survole={i === survol}
           />
         );
       })}
-      {surligne !== null && ecran[surligne] && <AnneauRecherche g={ecran[surligne]} />}
     </Box>
   );
 }
@@ -152,12 +180,14 @@ const SiegeSvg = React.memo(function SiegeSvg({
   etat,
   delai,
   discret,
+  survole,
 }: {
   g: SiegeEcran;
   couleurGroupe: string;
   etat: Etat;
   delai: number;
   discret: boolean;
+  survole: boolean;
 }) {
   const v = VISUELS[etat];
   const couleur = v.couleur === "groupe" ? couleurGroupe : v.couleur;
@@ -169,40 +199,25 @@ const SiegeSvg = React.memo(function SiegeSvg({
       r={g.r}
       fill={couleur}
       fillOpacity={v.opacite}
-      // Halo : un trait de 2 r peint sous le remplissage, qui dépasse de r.
-      // À l'échelle 1,6 : cœur de 16 px, halo jusqu'à 32 px.
+      // Auréole : un trait de 3 r peint sous le remplissage, qui dépasse de
+      // 1,5 r. À l'échelle 1,6 : cœur de 16 px, auréole de 40 px.
       stroke={v.halo ? couleur : "none"}
       strokeOpacity={v.halo ? 0.25 : 0}
-      strokeWidth={g.r * 2}
+      strokeWidth={g.r * 3}
       style={{
-        transform: `translateY(${g.dy[v.soulevement]}px) scale(calc(var(--k) * ${v.echelle}))`,
-        transitionDelay: delai ? `${delai}ms` : undefined,
-        transitionDuration: discret ? "0s" : undefined,
+        transform: `translateY(${g.dy[v.soulevement]}px) scale(calc(var(--k) * ${survole ? Math.max(v.echelle, ECHELLE_SURVOL) : v.echelle}))`,
+        // Le survol répond tout de suite, sans attendre le balayage.
+        transitionDelay: delai && !survole ? `${delai}ms` : undefined,
+        transitionDuration: survole ? "120ms" : discret ? "0s" : undefined,
       }}
     />
   );
 });
 
-/** Recherche : liseré blanc puis anneau noir de 2 px autour du halo (32 → 40 px). */
-function AnneauRecherche({ g }: { g: SiegeEcran }) {
-  const f = g.r / 5; // perspective du siège
-  const style = {
-    transformBox: "fill-box",
-    transformOrigin: "center",
-    transform: `translateY(${g.dy[3]}px) scale(var(--k))`,
-  } as React.CSSProperties;
-  return (
-    <g style={{ pointerEvents: "none" }}>
-      <circle cx={g.cx} cy={g.cy} r={17 * f} fill="none" stroke="#FFFFFF" strokeWidth={2 * f} style={style} />
-      <circle cx={g.cx} cy={g.cy} r={19 * f} fill="none" stroke={ENCRE} strokeWidth={2 * f} style={style} />
-    </g>
-  );
-}
-
 function memesEtats(a: EtatPoints, b: EtatPoints): boolean {
   if (a.mode !== b.mode) return false;
   if (a.mode === "vote" && b.mode === "vote") return a.positions === b.positions;
-  if (a.mode === "sourdine" && b.mode === "sourdine") return a.surligne === b.surligne;
+  if (a.mode === "sourdine" && b.mode === "sourdine") return true;
   if (a.mode === "repos" && b.mode === "repos") {
     return (
       a.liberation === b.liberation &&
@@ -220,6 +235,8 @@ export default React.memo(
     avant.sieges === apres.sieges &&
     avant.ecran === apres.ecran &&
     avant.groupes === apres.groupes &&
+    avant.survol === apres.survol &&
+    avant.onSurvol === apres.onSurvol &&
     avant.balayage === apres.balayage &&
     avant.cascade === apres.cascade &&
     avant.reduit === apres.reduit &&

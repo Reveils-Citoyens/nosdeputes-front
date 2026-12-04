@@ -9,8 +9,9 @@ export type Reglages = {
   cascade: number;
 };
 
-export const REGLAGES_PAR_DEFAUT: Reglages = { balayage: 1600, cascade: 0.25 };
-const CLE = "hero.reglages";
+export const REGLAGES_PAR_DEFAUT: Reglages = { balayage: 2000, cascade: 0.45 };
+// Clé versionnée : un ancien réglage mémorisé ne masque pas les nouvelles valeurs par défaut.
+const CLE = "hero.reglages.v2";
 
 /**
  * Réglages du balayage, ajustables à l'œil en développement (curseurs en bas

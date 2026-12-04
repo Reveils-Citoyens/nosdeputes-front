@@ -3,7 +3,7 @@ import Box from "@mui/material/Box";
 import BadgeGroupe from "./BadgeGroupe";
 
 type Props = {
-  /** Centre du siège soulevé, en % du cadre de l'hémicycle (voir enPourcentage). */
+  /** Centre du siège, en % du cadre de l'hémicycle (voir enPourcentage). */
   left: string;
   top: string;
   nom: string;
@@ -11,7 +11,7 @@ type Props = {
   couleur: string;
 };
 
-/** Étiquette « Nom [GROUPE] » au-dessus du siège trouvé par la recherche. */
+/** Étiquette « Nom [GROUPE] » au-dessus du siège survolé. */
 export default function EtiquetteSiege({ left, top, nom, abrev, couleur }: Props) {
   return (
     <Box
@@ -19,8 +19,8 @@ export default function EtiquetteSiege({ left, top, nom, abrev, couleur }: Props
       sx={{
         position: "absolute",
         zIndex: 4,
-        // Au-dessus du siège, en dégageant l'anneau de recherche (20 px de rayon).
-        transform: "translate(-50%, calc(-100% - 24px))",
+        // Au-dessus du siège, en dégageant le point survolé (8 px de rayon).
+        transform: "translate(-50%, calc(-100% - 14px))",
         display: "flex",
         alignItems: "center",
         gap: "6px",

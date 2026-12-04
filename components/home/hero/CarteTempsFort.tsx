@@ -181,8 +181,21 @@ function Fleche({ cote, onClick }: { cote: "gauche" | "droite"; onClick: () => v
   );
 }
 
-/** Zone de texte entre les deux flèches (40 px + 8 px de chaque côté). */
-const ENTRE_FLECHES = { px: "48px", textAlign: "center" } as const;
+/** Largeur max du texte et de la barre quand la carte occupe toute la largeur (sous lg). */
+const TEXTE_MAX = 560;
+
+/**
+ * Zone de texte entre les deux flèches. Dans le creux (lg) : 40 px de flèche
+ * + 8 px, comme la maquette. Dessous, la carte est pleine largeur : le texte
+ * reste centré sur TEXTE_MAX au plus, à 32 px au moins de chaque flèche.
+ */
+const ENTRE_FLECHES = {
+  px: { xs: `max(72px, calc((100% - ${TEXTE_MAX}px) / 2))`, lg: "48px" },
+  textAlign: "center",
+} as const;
+
+/** Bloc limité à TEXTE_MAX sous lg (barre, citation, didascalie). */
+const LARGEUR_LIMITEE = { width: "100%", maxWidth: { xs: TEXTE_MAX, lg: "none" } } as const;
 
 const lienTitre = {
   color: "#18181B",
@@ -218,7 +231,7 @@ function ContenuScrutin({
   return (
     <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
       <Box sx={{ ...ENTRE_FLECHES, alignSelf: "stretch", display: "flex", flexDirection: "column", gap: "4px", minHeight: 40, justifyContent: "center" }}>
-        <Box sx={{ fontSize: 14, lineHeight: "16px", color: "#71717A", ...surLignes(2) }}>
+        <Box sx={{ fontSize: 14, lineHeight: "16px", color: "#71717A", ...surLignes(2, 1) }}>
           {dossier ? (
             <>
               {/* Titre court dans le creux, titre complet quand la place le permet. */}
@@ -229,7 +242,7 @@ function ContenuScrutin({
             ETIQUETTES_SCRUTIN[v.type]
           )}
         </Box>
-        <Box component={Link} href={v.url} sx={{ ...lienTitre, fontSize: 16, lineHeight: "18px", fontWeight: 600, ...surLignes(5, 3) }}>
+        <Box component={Link} href={v.url} sx={{ ...lienTitre, fontSize: 16, lineHeight: "18px", fontWeight: 600, ...surLignes(5, 2) }}>
           {v.titre}
         </Box>
       </Box>
@@ -240,7 +253,7 @@ function ContenuScrutin({
       >
         {v.adopte ? "Adopté" : "Rejeté"}
       </Box>
-      <Box sx={{ alignSelf: "stretch", display: "flex", flexDirection: "column", gap: "8px", mt: "8px" }}>
+      <Box sx={{ ...LARGEUR_LIMITEE, display: "flex", flexDirection: "column", gap: "8px", mt: "8px" }}>
         <Box
           aria-hidden="true"
           sx={{ display: "flex", gap: "2px", height: 6, borderRadius: "3px", overflow: "hidden", bgcolor: "#F4F4F5", transformOrigin: "left center" }}
@@ -297,6 +310,7 @@ function ContenuCitation({ donnees: d, index }: { donnees: TempsForts; index: nu
         aria-label={`« ${c.texte} », ${c.orateur.nom} : lire l'intervention dans le compte rendu`}
         sx={{
           ...lienTitre,
+          maxWidth: { xs: TEXTE_MAX, lg: "none" },
           fontSize: 15,
           lineHeight: "21px",
           textAlign: "center",
@@ -309,7 +323,7 @@ function ContenuCitation({ donnees: d, index }: { donnees: TempsForts; index: nu
         « {c.texte} »
       </Box>
       {c.didascalie && (
-        <Box sx={{ fontSize: 12, lineHeight: "16px", fontStyle: "italic", color: "#71717A", textAlign: "center", maxWidth: "100%", ...surLignes(2) }}>
+        <Box sx={{ fontSize: 12, lineHeight: "16px", fontStyle: "italic", color: "#71717A", textAlign: "center", maxWidth: { xs: TEXTE_MAX, lg: "100%" }, ...surLignes(2) }}>
           {c.didascalie}
         </Box>
       )}

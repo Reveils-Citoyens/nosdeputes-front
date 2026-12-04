@@ -25,8 +25,8 @@ export type Hemicycle = {
   groupes: (GroupeRef & { sieges: number })[];
   /** uid du député → siège généré et groupe (index). */
   parUid: Map<string, { siege: number; groupe: number; nom: string }>;
-  /** placeHemicycle → siège généré. */
-  placement: Record<string, number>;
+  /** Nom du député de chaque siège généré (null : siège vacant). */
+  occupants: (string | null)[];
 };
 
 const rangGroupe = (abrev: string) => {
@@ -61,17 +61,17 @@ export function construireHemicycle(deputes: DeputeHemicycle[], groupesRefs: Gro
   // Au-delà de 577 (ne devrait pas arriver), les derniers députés n'ont pas de siège.
   const sieges = genererSieges(groupes.map((g) => g.sieges));
   const parUid: Hemicycle["parUid"] = new Map();
-  const placement: Record<string, number> = {};
+  const occupants: (string | null)[] = sieges.map(() => null);
   groupes.forEach((g, gi) => {
     const bloc = sieges.filter((s) => s.g === gi).map((s) => s.ord);
     const membres = [...parGroupe.get(g.uid)!].sort((a, b) => numeroSiege(a) - numeroSiege(b) || a.uid.localeCompare(b.uid));
     membres.forEach((d, k) => {
       if (k >= bloc.length) return;
       parUid.set(d.uid, { siege: bloc[k], groupe: gi, nom: `${d.prenom} ${d.nom}` });
-      if (d.placeHemicycle) placement[d.placeHemicycle] = bloc[k];
+      occupants[bloc[k]] = `${d.prenom} ${d.nom}`;
     });
   });
-  return { groupes, parUid, placement };
+  return { groupes, parUid, occupants };
 }
 
 // ─── Citations ───────────────────────────────────────────────────────────────

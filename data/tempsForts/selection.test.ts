@@ -37,7 +37,7 @@ describe("construireHemicycle", () => {
 
   it("ordonne les députés d'un groupe par numéro de siège AN", () => {
     expect(h.parUid.get("PA2")!.siege).toBeLessThan(h.parUid.get("PA1")!.siege);
-    expect(h.placement["5"]).toBe(h.parUid.get("PA2")!.siege);
+    expect(h.occupants[h.parUid.get("PA2")!.siege]).toBe("B Deux");
   });
 
   it("ignore les acteurs hors groupe connu", () => {

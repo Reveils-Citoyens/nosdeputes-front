@@ -173,7 +173,7 @@ export function assembler(e: Entrees): TempsForts {
     citations,
     scrutins,
     etapes,
-    placement: h.placement,
+    occupants: h.occupants,
   };
 }
 
