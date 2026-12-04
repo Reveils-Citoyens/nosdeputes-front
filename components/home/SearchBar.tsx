@@ -9,7 +9,7 @@ import {
   Stack,
   Avatar,
 } from "@mui/material";
-import { ArrowForward as ArrowForwardIcon } from "@mui/icons-material";
+import { ArrowForward as ArrowForwardIcon, Search as SearchIcon } from "@mui/icons-material";
 import DossierBadge from "@/components/folders/DossierBadge";
 import debounce from "@/utils/debounce";
 import Link from "@/components/navigation/NavigationLink";
@@ -59,7 +59,42 @@ function isActeur(
 const emptyOptions = [] as const;
 
 
-export default function SearchBar() {
+export type EtatRecherche = {
+  /** Champ focalisé ou non vide. */
+  actif: boolean;
+  /** Député à montrer : l'option survolée, sinon le premier résultat. */
+  acteur: ActeurSearchResult | null;
+  /** Dossier à montrer, même règle. */
+  dossier: DossierSearchResult | null;
+};
+
+type SearchBarProps = {
+  /** « hero » : 512 × 60 dans la hero de l'accueil (maquette Figma), loupe à gauche, sans ligne d'exemple. */
+  variante?: "defaut" | "hero";
+  onEtatChange?: (etat: EtatRecherche) => void;
+};
+
+/**
+ * Écran étroit (sous 480 px) : l'invite de la hero y est raccourcie pour
+ * tenir en entier. Lu après l'hydratation, faux au rendu serveur.
+ */
+function useEtroit(): boolean {
+  const [etroit, setEtroit] = React.useState(false);
+  React.useEffect(() => {
+    const mq = window.matchMedia("(max-width: 479.95px)");
+    const maj = () => setEtroit(mq.matches);
+    maj();
+    mq.addEventListener("change", maj);
+    return () => mq.removeEventListener("change", maj);
+  }, []);
+  return etroit;
+}
+
+export default function SearchBar({ variante = "defaut", onEtatChange }: SearchBarProps = {}) {
+  const hero = variante === "hero";
+  const etroit = useEtroit();
+  const [focus, setFocus] = React.useState(false);
+  const [survol, setSurvol] = React.useState<ActeurSearchResult | DossierSearchResult | null>(null);
   const router = useRouter();
   const [value, setValue] = React.useState<
     ActeurSearchResult | DossierSearchResult | null
@@ -113,14 +148,23 @@ export default function SearchBar() {
       [actuersOptions, dossierOptions]
     );
 
+  React.useEffect(() => {
+    if (!onEtatChange) return;
+    const avecTexte = rechercheAssezLongue(inputValue);
+    const courant = survol ?? value;
+    const acteur = courant && isActeur(courant) ? courant : avecTexte ? actuersOptions[0] ?? null : null;
+    const dossier = courant && !isActeur(courant) ? courant : avecTexte && !acteur ? dossierOptions[0] ?? null : null;
+    onEtatChange({ actif: focus || inputValue.length > 0, acteur, dossier });
+  }, [onEtatChange, focus, inputValue, survol, value, actuersOptions, dossierOptions]);
+
   return (
-    <Box sx={{ maxWidth: 709, width: "100%" }}>
+    <Box sx={{ maxWidth: hero ? 512 : 709, width: "100%" }}>
       <Autocomplete
         // Identifiant fixe plutôt que dérivé de `useId` : celui-ci encode la
         // position dans l'arbre React, qui diffère entre le rendu serveur en
         // flux et l'hydratation, d'où une erreur d'hydratation sur l'`id` de
         // l'input. Même raison que dans NavSearchBar.
-        id="recherche-accueil"
+        id={hero ? "recherche-accueil-hero" : "recherche-accueil"}
         // Le thème donne un fond gris à tous les Autocomplete (filtres de
         // /deputes) : derrière ce champ arrondi, il dépassait en carré.
         sx={{ bgcolor: "transparent" }}
@@ -153,10 +197,14 @@ export default function SearchBar() {
         openOnFocus={false}
         open={rechercheAssezLongue(inputValue)}
         onChange={(_e, newValue) => setValue(newValue)}
+        onHighlightChange={(_e, option) => setSurvol(option)}
+        onClose={() => setSurvol(null)}
         onInputChange={(_e, newInputValue) => setInputValue(newInputValue)}
         renderInput={(params) => (
           <TextField
             {...params}
+            onFocus={() => setFocus(true)}
+            onBlur={() => setFocus(false)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && rechercheAssezLongue(inputValue)) {
                 e.preventDefault();
@@ -166,20 +214,50 @@ export default function SearchBar() {
             sx={{
               "&&& .MuiInputBase-root": {
                 bgcolor: "#fff",
-                height: 68,
-                borderRadius: 34,
+                height: hero ? 60 : 68,
+                borderRadius: hero ? 30 : 34,
                 pl: 2,
                 pr: 1,
                 boxShadow: "0px 4px 20px rgba(0, 0, 0, 0.08)",
                 "&:hover": {
                   boxShadow: "0px 6px 25px rgba(0, 0, 0, 0.12)",
                 },
+                ...(hero && {
+                  pl: "24px",
+                  pr: "16px",
+                  fontSize: 16,
+                  color: "#18181B",
+                  // Shadow/xl de la maquette.
+                  boxShadow: "0 8px 12px rgba(26,32,44,0.04), 0 16px 32px rgba(26,32,44,0.08)",
+                  "&:hover": { boxShadow: "0 8px 12px rgba(26,32,44,0.04), 0 16px 32px rgba(26,32,44,0.08)" },
+                  "& .MuiOutlinedInput-notchedOutline": { border: "1px solid rgba(24,24,27,0.3)" },
+                  "&.Mui-focused .MuiOutlinedInput-notchedOutline": { border: "2px solid #18181B" },
+                  "& .MuiAutocomplete-input": { pl: "0 !important" },
+                  // Texte indicatif immobile, en gris clair (Gray/500).
+                  "& .MuiAutocomplete-input::placeholder": { color: "#71717A", opacity: 1 },
+                }),
               },
             }}
             fullWidth
-            placeholder="Entrez un code postal, un nom de député ou un nom de dossier législatif"
+            placeholder={
+              hero
+                ? etroit
+                  ? "Député, code postal, dossier…"
+                  : "Un député, un code postal ou un dossier"
+                : "Entrez un code postal, un nom de député ou un nom de dossier législatif"
+            }
+            inputProps={{
+              ...params.inputProps,
+              "aria-label": "Rechercher un député, un code postal ou un dossier législatif",
+            }}
             InputProps={{
               ...params.InputProps,
+              startAdornment: (
+                <>
+                  {hero && <SearchIcon aria-hidden="true" sx={{ fontSize: 20, color: "#18181B", mr: "12px", flex: "none" }} />}
+                  {params.InputProps.startAdornment}
+                </>
+              ),
               endAdornment: params.InputProps.endAdornment,
             }}
           />
@@ -241,9 +319,11 @@ export default function SearchBar() {
           );
         }}
       />
-      <Typography variant="caption" sx={{ mt: 2 }} fontWeight="light">
-        Ex. Yaël Braun-Pivet, Loi Finance, 59650...
-      </Typography>
+      {!hero && (
+        <Typography variant="caption" sx={{ mt: 2 }} fontWeight="light">
+          Ex. Yaël Braun-Pivet, Loi Finance, 59650...
+        </Typography>
+      )}
     </Box>
   );
 }

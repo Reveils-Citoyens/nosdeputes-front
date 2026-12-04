@@ -1,0 +1,521 @@
+{
+ "_note": "Fixture de la hero de l'accueil : noms, citations et votes fictifs (maquette), titres de dossiers et effectifs des groupes réels. Générée une fois, remplacée par la route API à l'étape 4.",
+ "genereLe": "2026-12-03T00:00:00.000Z",
+ "groupes": [
+  {
+   "uid": "PO845413",
+   "abrev": "LFI-NFP",
+   "libelle": "La France insoumise - Nouveau Front Populaire",
+   "sieges": 70
+  },
+  {
+   "uid": "PO845514",
+   "abrev": "GDR",
+   "libelle": "Gauche Démocrate et Républicaine",
+   "sieges": 17
+  },
+  {
+   "uid": "PO845439",
+   "abrev": "ECOS",
+   "libelle": "Écologiste et Social",
+   "sieges": 39
+  },
+  {
+   "uid": "PO845419",
+   "abrev": "SOC",
+   "libelle": "Socialistes et apparentés",
+   "sieges": 67
+  },
+  {
+   "uid": "PO845485",
+   "abrev": "LIOT",
+   "libelle": "Libertés, Indépendants, Outre-mer et Territoires",
+   "sieges": 24
+  },
+  {
+   "uid": "PO845454",
+   "abrev": "DEM",
+   "libelle": "Les Démocrates",
+   "sieges": 37
+  },
+  {
+   "uid": "PO845407",
+   "abrev": "EPR",
+   "libelle": "Ensemble pour la République",
+   "sieges": 90
+  },
+  {
+   "uid": "PO845470",
+   "abrev": "HOR",
+   "libelle": "Horizons & Indépendants",
+   "sieges": 35
+  },
+  {
+   "uid": "PO845425",
+   "abrev": "DR",
+   "libelle": "Droite Républicaine",
+   "sieges": 46
+  },
+  {
+   "uid": "PO872880",
+   "abrev": "UDR",
+   "libelle": "Union des droites pour la République",
+   "sieges": 17
+  },
+  {
+   "uid": "PO845401",
+   "abrev": "RN",
+   "libelle": "Rassemblement National",
+   "sieges": 120
+  },
+  {
+   "uid": "PO840056",
+   "abrev": "NI",
+   "libelle": "Non inscrit",
+   "sieges": 12
+  }
+ ],
+ "seances": [
+  {
+   "uid": "fixture-seance-0",
+   "libelle": "lun. 23 nov., 16 h",
+   "court": "Lun. 23 nov.",
+   "dossier": 0,
+   "url": "#"
+  },
+  {
+   "uid": "fixture-seance-1",
+   "libelle": "mar. 24 nov., 15 h",
+   "court": "Mar. 24 nov.",
+   "dossier": 0,
+   "url": "#"
+  },
+  {
+   "uid": "fixture-seance-2",
+   "libelle": "mer. 25 nov., 14 h",
+   "court": "Mer. 25 nov.",
+   "dossier": 1,
+   "url": "#"
+  },
+  {
+   "uid": "fixture-seance-3",
+   "libelle": "jeu. 26 nov., 9 h",
+   "court": "Jeu. 26 nov.",
+   "dossier": 2,
+   "url": "#"
+  },
+  {
+   "uid": "fixture-seance-4",
+   "libelle": "ven. 27 nov., 15 h",
+   "court": "Ven. 27 nov.",
+   "dossier": 3,
+   "url": "#"
+  }
+ ],
+ "dossiers": [
+  {
+   "uid": "fixture-dossier-0",
+   "titre": "La relance et la décentralisation du logement",
+   "court": "Relance du logement",
+   "icone": "logement",
+   "url": "/recherche?q=Relance%20du%20logement"
+  },
+  {
+   "uid": "fixture-dossier-1",
+   "titre": "Projet de loi de finances de fin de gestion pour 2026",
+   "court": "Budget 2026, fin de gestion",
+   "icone": "budget",
+   "url": "/recherche?q=Budget%202026%2C%20fin%20de%20gestion"
+  },
+  {
+   "uid": "fixture-dossier-2",
+   "titre": "Maintenir les pharmacies existantes dans les communes rurales",
+   "court": "Pharmacies rurales",
+   "icone": "sante",
+   "url": "/recherche?q=Pharmacies%20rurales"
+  },
+  {
+   "uid": "fixture-dossier-3",
+   "titre": "Pérenniser et étendre l'expérimentation Territoires zéro chômeur",
+   "court": "Territoires zéro chômeur",
+   "icone": "travail",
+   "url": "/recherche?q=Territoires%20z%C3%A9ro%20ch%C3%B4meur"
+  },
+  {
+   "uid": "fixture-dossier-4",
+   "titre": "Suspendre les prestations sociales pour les fraudeurs multirécidivistes",
+   "court": "Fraude aux prestations",
+   "icone": "justice",
+   "url": "/recherche?q=Fraude%20aux%20prestations"
+  },
+  {
+   "uid": "fixture-dossier-5",
+   "titre": "Condition et bien-être des animaux",
+   "court": "Bien-être animal",
+   "icone": "nature",
+   "url": "/recherche?q=Bien-%C3%AAtre%20animal"
+  }
+ ],
+ "citations": [
+  {
+   "id": "fixture-citation-0",
+   "seance": 0,
+   "dossier": 0,
+   "orateur": {
+    "nom": "Claire Vasseur",
+    "initiales": "CV",
+    "groupe": 3,
+    "siege": 135
+   },
+   "texte": "Construire plus, oui. Mais pas en sacrifiant le logement social là où il manque déjà.",
+   "didascalie": "(Applaudissements sur les bancs du groupe SOC)",
+   "groupeReaction": 3,
+   "url": "#"
+  },
+  {
+   "id": "fixture-citation-1",
+   "seance": 0,
+   "dossier": 0,
+   "orateur": {
+    "nom": "Antoine Delorme",
+    "initiales": "AD",
+    "groupe": 6,
+    "siege": 293
+   },
+   "texte": "Ce texte rend la main aux maires. Ce sont eux qui savent où et comment construire.",
+   "didascalie": "(Applaudissements sur les bancs du groupe EPR)",
+   "groupeReaction": 6,
+   "url": "#"
+  },
+  {
+   "id": "fixture-citation-2",
+   "seance": 0,
+   "dossier": 0,
+   "orateur": {
+    "nom": "Sébastien Marquet",
+    "initiales": "SM",
+    "groupe": 10,
+    "siege": 473
+   },
+   "texte": "Les familles attendent des logements, pas une énième réforme des compétences.",
+   "didascalie": "(Exclamations sur les bancs du groupe EPR)",
+   "groupeReaction": 6,
+   "url": "#"
+  },
+  {
+   "id": "fixture-citation-3",
+   "seance": 1,
+   "dossier": 0,
+   "orateur": {
+    "nom": "Nadia Ferhat",
+    "initiales": "NF",
+    "groupe": 0,
+    "siege": 16
+   },
+   "texte": "Le loyer reste la première dépense des ménages. Où est l'encadrement dans ce texte ?",
+   "didascalie": "(Applaudissements sur les bancs du groupe LFI-NFP)",
+   "groupeReaction": 0,
+   "url": "#"
+  },
+  {
+   "id": "fixture-citation-4",
+   "seance": 1,
+   "dossier": 0,
+   "orateur": {
+    "nom": "Thomas Grellier",
+    "initiales": "TG",
+    "groupe": 9,
+    "siege": 441
+   },
+   "texte": "Simplifier les normes de construction, c'est ce que tout le monde attend sur le terrain.",
+   "didascalie": null,
+   "groupeReaction": null,
+   "url": "#"
+  },
+  {
+   "id": "fixture-citation-5",
+   "seance": 2,
+   "dossier": 1,
+   "orateur": {
+    "nom": "Hélène Rocher",
+    "initiales": "HR",
+    "groupe": 8,
+    "siege": 381
+   },
+   "texte": "On ne peut pas ouvrir des crédits en fin d'année sans dire où l'on fait les économies.",
+   "didascalie": "(Applaudissements sur les bancs du groupe DR)",
+   "groupeReaction": 8,
+   "url": "#"
+  },
+  {
+   "id": "fixture-citation-6",
+   "seance": 2,
+   "dossier": 1,
+   "orateur": {
+    "nom": "Mehdi Boukhari",
+    "initiales": "MB",
+    "groupe": 2,
+    "siege": 114
+   },
+   "texte": "Annuler les crédits de rénovation thermique, c'est payer la facture deux fois plus tard.",
+   "didascalie": "(Applaudissements sur les bancs du groupe ECOS)",
+   "groupeReaction": 2,
+   "url": "#"
+  },
+  {
+   "id": "fixture-citation-7",
+   "seance": 2,
+   "dossier": 1,
+   "orateur": {
+    "nom": "Agnès Morvan",
+    "initiales": "AM",
+    "groupe": 5,
+    "siege": 238
+   },
+   "texte": "Ce collectif budgétaire est un texte de responsabilité. Rien de plus, rien de moins.",
+   "didascalie": "(Protestations sur les bancs du groupe LFI-NFP)",
+   "groupeReaction": 0,
+   "url": "#"
+  },
+  {
+   "id": "fixture-citation-8",
+   "seance": 3,
+   "dossier": 2,
+   "orateur": {
+    "nom": "Yanis Cardon",
+    "initiales": "YC",
+    "groupe": 4,
+    "siege": 195
+   },
+   "texte": "Dans ma circonscription, il faut faire trente kilomètres pour trouver une pharmacie de garde.",
+   "didascalie": "(Applaudissements sur les bancs du groupe LIOT)",
+   "groupeReaction": 4,
+   "url": "#"
+  },
+  {
+   "id": "fixture-citation-9",
+   "seance": 3,
+   "dossier": 2,
+   "orateur": {
+    "nom": "Marion Texier",
+    "initiales": "MT",
+    "groupe": 7,
+    "siege": 353
+   },
+   "texte": "Assouplir les règles d'installation, c'est la seule façon de rouvrir ces officines.",
+   "didascalie": null,
+   "groupeReaction": null,
+   "url": "#"
+  },
+  {
+   "id": "fixture-citation-10",
+   "seance": 3,
+   "dossier": 2,
+   "orateur": {
+    "nom": "Paul Gaillac",
+    "initiales": "PG",
+    "groupe": 1,
+    "siege": 71
+   },
+   "texte": "Une pharmacie qui ferme, c'est souvent le dernier service de santé qui s'en va.",
+   "didascalie": "(Applaudissements sur les bancs du groupe GDR)",
+   "groupeReaction": 1,
+   "url": "#"
+  },
+  {
+   "id": "fixture-citation-11",
+   "seance": 4,
+   "dossier": 3,
+   "orateur": {
+    "nom": "Julie Fontanel",
+    "initiales": "JF",
+    "groupe": 3,
+    "siege": 183
+   },
+   "texte": "Personne n'est inemployable. Ces territoires le prouvent depuis dix ans.",
+   "didascalie": "(Applaudissements sur les bancs du groupe SOC)",
+   "groupeReaction": 3,
+   "url": "#"
+  },
+  {
+   "id": "fixture-citation-12",
+   "seance": 4,
+   "dossier": 3,
+   "orateur": {
+    "nom": "Bruno Lasserre",
+    "initiales": "BL",
+    "groupe": 10,
+    "siege": 472
+   },
+   "texte": "Nous voterons l'expérimentation, à condition qu'elle soit enfin évaluée sérieusement.",
+   "didascalie": null,
+   "groupeReaction": null,
+   "url": "#"
+  }
+ ],
+ "scrutins": [
+  {
+   "uid": "fixture-scrutin-0",
+   "seance": 0,
+   "dossier": 0,
+   "type": "serre",
+   "titre": "Amendement n°412 à l'article 3",
+   "pour": 147,
+   "contre": 146,
+   "abstention": 31,
+   "nonVotants": 253,
+   "adopte": true,
+   "positions": "1111333113311131311313311333311331111331113311113313313113113313331331003330000330000300333303330003333003033030033033330330003003003030300003303333000333322000003300300330033303330000330333300133113112133113333111113110313333332001313213020011201003003113121311133311131313131301331113333111311131113331111310133111131331312311331333331313111331111111131133131111331311133313333300303003330000030313001000030000030003000000333030030330003333333330300320022113310313331300300033320331122333221200023310130032223110033223313333313022123332033233023023000133003313330000003303333",
+   "url": "#"
+  },
+  {
+   "uid": "fixture-scrutin-1",
+   "seance": 1,
+   "dossier": 0,
+   "type": "solennel",
+   "titre": "Ensemble du projet de loi, 1re lecture",
+   "pour": 364,
+   "contre": 104,
+   "abstention": 19,
+   "nonVotants": 90,
+   "adopte": true,
+   "positions": "0000000001010000000000030000010000000100000001000000000000000000000000003000000000000000110000301000133003000030300000030303000000100000000000000010000000000000000000000000300100000000000000000103300030000201000000100333111133111132313111111333111331133100000030300000000303302032303300300100001003000003330000030003000310000000033300000003303011111101111111013101111113111131113010000012102031203023210010002022203010202201111131311011111111000010332000300000300030000000300030000003030000300000000000033003000003313010033010000020000000000300003003000200030000111113113111333",
+   "url": "#"
+  },
+  {
+   "uid": "fixture-scrutin-2",
+   "seance": 2,
+   "dossier": 1,
+   "type": "participation",
+   "titre": "Article liminaire",
+   "pour": 345,
+   "contre": 73,
+   "abstention": 44,
+   "nonVotants": 115,
+   "adopte": true,
+   "positions": "0013330000030030001003000300030000000000000003033033033030333003030000111111310131111310000000000000000000000000002000000120001221302310310303100121201020001000100202220311331020231033303303102111111111331113111111111000001100132103000300303000000000000033200230010030000330010010000000000030000000031000000003010000330000000000000330000000003010202022221220100011022200202322211003003030000000333333200030033033300000030000002000300000000000000332030003000300030000000020000000000330000330003033030100003300000000300303100003033000000200300003133033000300000000012232223133333",
+   "url": "#"
+  },
+  {
+   "uid": "fixture-scrutin-3",
+   "seance": 4,
+   "dossier": 3,
+   "type": "serre",
+   "titre": "Amendement n°27 à l'article 1er",
+   "pour": 108,
+   "contre": 107,
+   "abstention": 26,
+   "nonVotants": 336,
+   "adopte": true,
+   "positions": "3331331313031333333113311333133313331311333333113310331333333313121313113331333313333131331333333113121313133331313113133333110003203330303300000300003333303033303033003330030333033300033033330003033330330203003303330133111131331133313133331133311133133331333023332303313230333033032323313332333333033203333333033333033203133303301031130323330311310313313133111101111111111333313003333333033300033033333330000030033303033333030312132330130210300300311130300133333333330331003333333332033300333333333031021033331103122033323303132133332033303113333233200200103313330331333103333",
+   "url": "#"
+  }
+ ],
+ "etapes": [
+  {
+   "type": "seance",
+   "seance": 0
+  },
+  {
+   "type": "citation",
+   "citation": 0,
+   "seance": 0
+  },
+  {
+   "type": "citation",
+   "citation": 1,
+   "seance": 0
+  },
+  {
+   "type": "scrutin",
+   "scrutin": 0,
+   "seance": 0
+  },
+  {
+   "type": "citation",
+   "citation": 2,
+   "seance": 0
+  },
+  {
+   "type": "seance",
+   "seance": 1
+  },
+  {
+   "type": "citation",
+   "citation": 3,
+   "seance": 1
+  },
+  {
+   "type": "citation",
+   "citation": 4,
+   "seance": 1
+  },
+  {
+   "type": "scrutin",
+   "scrutin": 1,
+   "seance": 1
+  },
+  {
+   "type": "seance",
+   "seance": 2
+  },
+  {
+   "type": "citation",
+   "citation": 5,
+   "seance": 2
+  },
+  {
+   "type": "citation",
+   "citation": 6,
+   "seance": 2
+  },
+  {
+   "type": "citation",
+   "citation": 7,
+   "seance": 2
+  },
+  {
+   "type": "scrutin",
+   "scrutin": 2,
+   "seance": 2
+  },
+  {
+   "type": "seance",
+   "seance": 3
+  },
+  {
+   "type": "citation",
+   "citation": 8,
+   "seance": 3
+  },
+  {
+   "type": "citation",
+   "citation": 9,
+   "seance": 3
+  },
+  {
+   "type": "citation",
+   "citation": 10,
+   "seance": 3
+  },
+  {
+   "type": "seance",
+   "seance": 4
+  },
+  {
+   "type": "citation",
+   "citation": 11,
+   "seance": 4
+  },
+  {
+   "type": "citation",
+   "citation": 12,
+   "seance": 4
+  },
+  {
+   "type": "scrutin",
+   "scrutin": 3,
+   "seance": 4
+  }
+ ]
+}
