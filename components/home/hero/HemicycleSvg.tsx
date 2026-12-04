@@ -198,9 +198,7 @@ export function siegeSousPointeur(sieges: Siege[], ecran: SiegeEcran[], x: numbe
   if (distance <= PORTEE_BORD * PORTEE_BORD) return meilleur;
   // Plus loin : retour au plan, à la hauteur du gradin le plus proche. Entre
   // les rangs, dans les allées, le siège le plus proche répond toujours.
-  const angles = sieges.map((s) => s.a);
-  const plan = versPlan(x, y, hauteurSiege(sieges[meilleur]));
-  return dansHemicycle(plan, Math.min(...angles), Math.max(...angles)) ? meilleur : null;
+  return dansHemicycle(versPlan(x, y, hauteurSiege(sieges[meilleur]))) ? meilleur : null;
 }
 
 /** Ce qu'un siège affiche dans un état : attributs et transform du cercle. */

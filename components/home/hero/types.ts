@@ -86,6 +86,11 @@ export type TempsForts = {
   etapes: EtapeTempsFort[];
   /** Député de chaque siège, dans l'ordre des sièges (survol, clic). Vide dans la fixture. */
   occupants: (OccupantSiege | null)[];
+  /**
+   * Groupe (index dans `groupes`) de chaque place du plan de l'AN, -1 si vide.
+   * Vide dans la fixture : les groupes remplissent alors le plan par effectifs.
+   */
+  groupeParSiege: number[];
 };
 
 /** Nom affiché au survol et slug de la fiche (/depute/{slug}). */

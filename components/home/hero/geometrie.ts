@@ -7,11 +7,14 @@
  *   posé, mis à l'échelle, basculé et vu en perspective (calcul, pas de CSS 3D) ;
  * - l'écran : le cadre VUE de la scène, en SVG, à l'échelle de la largeur.
  *
- * Il n'existe pas de correspondance numéro de siège (placeHemicycle) →
- * coordonnées : les sièges sont générés, groupes dans l'ordre gauche-droite.
+ * Les places sont celles du plan publié par l'AN (planAN.ts), repérées par
+ * leur numéro : le placeHemicycle de chaque député.
  */
 
-export const NB_SIEGES = 577;
+import { PLAN_AN } from "./planAN";
+
+/** Places du plan de l'AN (quelques-unes restent vides). */
+export const NB_SIEGES = PLAN_AN.length;
 
 export const SCENE = {
   largeur: 1440,
@@ -35,11 +38,14 @@ export const SCENE = {
 } as const;
 
 export type Siege = {
+  /** Numéro de place AN (placeHemicycle). */
+  numero: number;
   /** Coordonnées dans le plan. */
   x: number;
   y: number;
-  /** Angle sur l'arc, π à gauche, 0 à droite. */
+  /** Angle depuis le centre de l'arc, π à gauche, 0 à droite (un peu au-delà pour les bancs latéraux). */
   a: number;
+  /** Éloignement du centre, de 0 (premier rang) à RANGS - 1 (dernier) : hauteur du gradin, cascade. */
   rang: number;
   /** Rang d'angle, 0 = extrême gauche ; égal à l'index du siège. */
   ord: number;
@@ -48,64 +54,49 @@ export type Siege = {
 };
 
 const RANGS = 12;
-const R0 = 200;
-const R1 = 480;
 const CX = 500;
 const CY = 490;
-const TRAVEES = 6;
-const ALLEE = 18;
+
+const angleDe = (x: number, y: number) => {
+  const a = Math.atan2(CY - y, x - CX);
+  return a < -Math.PI / 2 ? a + 2 * Math.PI : a;
+};
+const rayons = PLAN_AN.map(([, x, y]) => Math.hypot(x - CX, y - CY));
+const R_MIN = Math.min(...rayons);
+const R_MAX = Math.max(...rayons);
+
+/** Les places du plan, de gauche à droite, sans groupe. */
+const PLACES: Omit<Siege, "g">[] = PLAN_AN.map(([numero, x, y], ord) => ({
+  numero,
+  x,
+  y,
+  a: angleDe(x, y),
+  rang: Math.round(((rayons[ord] - R_MIN) / (R_MAX - R_MIN)) * (RANGS - 1) * 10) / 10,
+  ord,
+}));
+
+/** Index de chaque numéro de place dans le plan. */
+export const INDEX_PLACE: ReadonlyMap<number, number> = new Map(PLACES.map((p) => [p.numero, p.ord]));
 
 /**
- * 577 sièges sur 12 rangs et 6 travées, attribués aux groupes dans l'ordre
- * donné (gauche → droite). Les sièges au-delà de la somme des effectifs sont
- * vacants (g = -1).
+ * Les places du plan de l'AN avec leur groupe. `groupeParSiege` : le groupe de
+ * chaque place (-1 : vide), tel que l'a calculé le serveur d'après les
+ * placeHemicycle. À défaut (fixture), les groupes remplissent les places de
+ * gauche à droite selon leurs effectifs, et les places restantes sont vides.
  */
-export function genererSieges(effectifs: number[]): Siege[] {
-  const rayons: number[] = [];
-  for (let i = 0; i < RANGS; i++) rayons.push(R0 + ((R1 - R0) * i) / (RANGS - 1));
-  const longueurs = rayons.map((r) => (Math.PI * r) / TRAVEES - ALLEE);
-  const total = longueurs.reduce((s, u) => s + u * TRAVEES, 0);
-  const exacts = longueurs.map((u) => (u * NB_SIEGES) / total);
-  const parTravee = exacts.map((e) => Array.from({ length: TRAVEES }, () => Math.floor(e)));
-
-  let somme = parTravee.reduce((s, a) => s + a.reduce((t, n) => t + n, 0), 0);
-  // Les sièges restants vont d'abord aux travées centrales.
-  const ordreTravees = [2, 3, 1, 4, 0, 5];
-  const restes: { i: number; k: number; f: number }[] = [];
-  exacts.forEach((e, i) => {
-    ordreTravees.forEach((k, j) => restes.push({ i, k, f: e - Math.floor(e) - j * 0.0001 }));
-  });
-  restes.sort((p, q) => q.f - p.f);
-  for (let j = 0; somme < NB_SIEGES; j++, somme++) {
-    const c = restes[j % restes.length];
-    parTravee[c.i][c.k]++;
+export function genererSieges(effectifs: number[], groupeParSiege?: readonly number[]): Siege[] {
+  if (groupeParSiege && groupeParSiege.length === PLACES.length) {
+    return PLACES.map((p, i) => ({ ...p, g: groupeParSiege[i] }));
   }
-
-  const sieges: Omit<Siege, "ord" | "g">[] = [];
-  rayons.forEach((r, i) => {
-    const portee = Math.PI / TRAVEES;
-    const ga = ALLEE / r;
-    for (let k = 0; k < TRAVEES; k++) {
-      const n = parTravee[i][k];
-      const debut = Math.PI - k * portee - ga / 2;
-      const longueur = portee - ga;
-      for (let m = 0; m < n; m++) {
-        const a = debut - ((m + 0.5) * longueur) / n;
-        sieges.push({ x: CX + r * Math.cos(a), y: CY - r * Math.sin(a), a, rang: i });
-      }
-    }
-  });
-  sieges.sort((p, q) => q.a - p.a);
-
   let g = 0;
   let dansGroupe = 0;
-  return sieges.map((s, ord) => {
+  return PLACES.map((p) => {
     while (g < effectifs.length && dansGroupe >= effectifs[g]) {
       g++;
       dansGroupe = 0;
     }
     dansGroupe++;
-    return { ...s, ord, g: g < effectifs.length ? g : -1 };
+    return { ...p, g: g < effectifs.length ? g : -1 };
   });
 }
 
@@ -152,19 +143,17 @@ export function versPlan(x: number, y: number, z = 0): { x: number; y: number } 
   return { x: CX + X / SCENE.ecartement, y: CY + Y / SCENE.ecartement };
 }
 
-/** Demi-écart entre deux rangs, dans le plan : la marge de la zone de survol. */
-const DEMI_RANG = (R1 - R0) / (RANGS - 1) / 2;
-
 /**
- * Le point du plan tombe-t-il dans l'hémicycle : entre le premier et le
- * dernier rang (à un demi-rang près), et dans l'arc couvert par les sièges ?
+ * Portée du survol dans le plan : tout point entre deux places voisines, y
+ * compris dans les couloirs entre l'arc et les bancs latéraux (27,6 au plus),
+ * est à moins de cette distance d'une place. Le pas entre places est de 18.
  */
-export function dansHemicycle(p: { x: number; y: number }, aMin: number, aMax: number): boolean {
-  const r = Math.hypot(p.x - CX, CY - p.y);
-  if (r < R0 - DEMI_RANG || r > R1 + DEMI_RANG) return false;
-  const a = Math.atan2(CY - p.y, p.x - CX);
-  const marge = DEMI_RANG / r;
-  return a >= aMin - marge && a <= aMax + marge;
+const PORTEE_PLAN = 28;
+
+/** Le point du plan tombe-t-il dans l'hémicycle : à portée d'une place ? */
+export function dansHemicycle(p: { x: number; y: number }): boolean {
+  const max = PORTEE_PLAN * PORTEE_PLAN;
+  return PLACES.some((s) => (s.x - p.x) ** 2 + (s.y - p.y) ** 2 <= max);
 }
 
 /** Hauteur de repos d'un siège : un gradin par rang. */
@@ -174,10 +163,11 @@ export function hauteurSiege(s: Siege): number {
 
 /**
  * Cadre de l'hémicycle dans la scène : le bloc « Hémicycle 3D » de la
- * maquette (1368 × 456, à 36 px du bord et 260 px sous la nav). Le SVG en
+ * maquette (1368 × 456, à 36 px du bord et 260 px sous la nav), rogné de
+ * 20 px en bas : le plan réel s'arrête plus haut que l'arc approché. Le SVG en
  * fait son viewBox : il se met à l'échelle de la largeur disponible en CSS.
  */
-export const VUE = { x: 36, y: 260, largeur: 1368, hauteur: 456 } as const;
+export const VUE = { x: 36, y: 260, largeur: 1368, hauteur: 436 } as const;
 
 /** Soulèvements possibles d'un siège (px de plan) : repos, réaction, orateur, recherche. */
 export const SOULEVEMENTS = [0, 12, 26, 40] as const;

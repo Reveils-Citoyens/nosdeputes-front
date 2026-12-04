@@ -17,7 +17,7 @@ const groupes = [
 const sieges = genererSieges(groupes.map((g) => g.sieges));
 const ecran = siegesEcran(sieges);
 const REPOS: EtatPoints = { mode: "repos", parlants: [], onde: null, liberation: false };
-const VOTE: EtatPoints = { mode: "vote", positions: sieges.map(() => 0) };
+const VOTE: EtatPoints = { mode: "vote", positions: "0".repeat(sieges.length) };
 const BALAYAGE = 2000;
 
 let racine: Root;

@@ -2,7 +2,7 @@
  * Choix des temps forts rejoués par la hero de l'accueil. Fonctions pures :
  * les lectures (base, API) sont dans getTempsForts.ts.
  */
-import { genererSieges } from "@/components/home/hero/geometrie";
+import { INDEX_PLACE, NB_SIEGES } from "@/components/home/hero/geometrie";
 import type { IconeDossier, OccupantSiege, TypeScrutinTempsFort } from "@/components/home/hero/types";
 import { slugActeur } from "@/data/mongo/conversionAN";
 import { decouperParagraphe, pointsReaction, type Reaction } from "./didascalies";
@@ -26,8 +26,10 @@ export type Hemicycle = {
   groupes: (GroupeRef & { sieges: number })[];
   /** uid du député → siège généré et groupe (index). */
   parUid: Map<string, { siege: number; groupe: number; nom: string }>;
-  /** Député de chaque siège généré (null : siège vacant). */
+  /** Député de chaque place du plan (null : place vide). */
   occupants: (OccupantSiege | null)[];
+  /** Groupe (index dans `groupes`) de chaque place du plan, -1 si vide. */
+  groupeParSiege: number[];
 };
 
 const rangGroupe = (abrev: string) => {
@@ -41,10 +43,10 @@ const numeroSiege = (d: DeputeHemicycle) => {
 };
 
 /**
- * Hémicycle des députés en exercice : groupes dans l'ordre gauche-droite,
- * effectifs réels, et dans chaque bloc les députés rangés par numéro de siège
- * AN. Il n'existe pas de correspondance numéro → coordonnées : on garde
- * seulement l'ordre des numéros à l'intérieur du groupe.
+ * Hémicycle des députés en exercice : groupes dans l'ordre gauche-droite, et
+ * chaque député à sa place réelle (placeHemicycle) dans le plan de l'AN.
+ * Sans numéro, ou sur une place déjà prise, il va à la place libre la plus
+ * proche du milieu de son groupe.
  */
 export function construireHemicycle(deputes: DeputeHemicycle[], groupesRefs: GroupeRef[]): Hemicycle {
   const refs = new Map(groupesRefs.map((g) => [g.uid, g]));
@@ -58,21 +60,42 @@ export function construireHemicycle(deputes: DeputeHemicycle[], groupesRefs: Gro
     .map((uid) => refs.get(uid)!)
     .sort((a, b) => rangGroupe(a.abrev) - rangGroupe(b.abrev) || a.abrev.localeCompare(b.abrev))
     .map((g) => ({ ...g, sieges: parGroupe.get(g.uid)!.length }));
+  const indexGroupe = new Map(groupes.map((g, i) => [g.uid, i]));
 
-  // Au-delà de 577 (ne devrait pas arriver), les derniers députés n'ont pas de siège.
-  const sieges = genererSieges(groupes.map((g) => g.sieges));
+  const groupeParSiege: number[] = Array.from({ length: NB_SIEGES }, () => -1);
+  const occupants: Hemicycle["occupants"] = groupeParSiege.map(() => null);
   const parUid: Hemicycle["parUid"] = new Map();
-  const occupants: Hemicycle["occupants"] = sieges.map(() => null);
-  groupes.forEach((g, gi) => {
-    const bloc = sieges.filter((s) => s.g === gi).map((s) => s.ord);
-    const membres = [...parGroupe.get(g.uid)!].sort((a, b) => numeroSiege(a) - numeroSiege(b) || a.uid.localeCompare(b.uid));
-    membres.forEach((d, k) => {
-      if (k >= bloc.length) return;
-      parUid.set(d.uid, { siege: bloc[k], groupe: gi, nom: `${d.prenom} ${d.nom}` });
-      occupants[bloc[k]] = { nom: `${d.prenom} ${d.nom}`, slug: slugActeur(d.prenom, d.nom) };
+  const placer = (d: DeputeHemicycle, siege: number) => {
+    const groupe = indexGroupe.get(d.groupeUid)!;
+    const nom = `${d.prenom} ${d.nom}`;
+    groupeParSiege[siege] = groupe;
+    parUid.set(d.uid, { siege, groupe, nom });
+    occupants[siege] = { nom, slug: slugActeur(d.prenom, d.nom) };
+  };
+
+  // Ordre stable (numéro, puis uid) : un éventuel doublon est arbitré pareil à chaque fois.
+  const sansPlace: DeputeHemicycle[] = [];
+  [...parGroupe.values()]
+    .flat()
+    .sort((a, b) => numeroSiege(a) - numeroSiege(b) || a.uid.localeCompare(b.uid))
+    .forEach((d) => {
+      const siege = INDEX_PLACE.get(numeroSiege(d));
+      if (siege === undefined || groupeParSiege[siege] !== -1) sansPlace.push(d);
+      else placer(d, siege);
     });
+  sansPlace.forEach((d) => {
+    const groupe = indexGroupe.get(d.groupeUid)!;
+    const duGroupe = groupeParSiege.flatMap((g, i) => (g === groupe ? [i] : []));
+    const milieu = duGroupe.length
+      ? duGroupe[duGroupe.length >> 1]
+      : Math.round(((groupe + 0.5) / groupes.length) * (NB_SIEGES - 1));
+    let libre = -1;
+    groupeParSiege.forEach((g, i) => {
+      if (g === -1 && (libre < 0 || Math.abs(i - milieu) < Math.abs(libre - milieu))) libre = i;
+    });
+    if (libre >= 0) placer(d, libre);
   });
-  return { groupes, parUid, occupants };
+  return { groupes, parUid, occupants, groupeParSiege };
 }
 
 // ─── Citations ───────────────────────────────────────────────────────────────

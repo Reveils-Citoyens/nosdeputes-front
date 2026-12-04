@@ -1,14 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { NB_SIEGES, genererSieges, proj } from "./geometrie";
+import { INDEX_PLACE, NB_SIEGES, genererSieges, proj } from "./geometrie";
 
 const EFFECTIFS = [70, 17, 39, 67, 24, 37, 90, 35, 46, 17, 120, 12];
 
 describe("genererSieges", () => {
   const sieges = genererSieges(EFFECTIFS);
 
-  it("place 577 sièges, sur 12 rangs", () => {
+  it("reprend les 582 places du plan de l'AN, numéros uniques, du premier au dernier rang", () => {
+    expect(NB_SIEGES).toBe(582);
     expect(sieges).toHaveLength(NB_SIEGES);
-    expect(new Set(sieges.map((s) => s.rang)).size).toBe(12);
+    expect(new Set(sieges.map((s) => s.numero)).size).toBe(NB_SIEGES);
+    expect(Math.min(...sieges.map((s) => s.rang))).toBe(0);
+    expect(Math.max(...sieges.map((s) => s.rang))).toBe(11);
+    expect(INDEX_PLACE.get(sieges[100].numero)).toBe(100);
+  });
+
+  it("met les groupes calculés par le serveur à leur place", () => {
+    const parSiege = sieges.map((_, i) => (i % 3) - 1);
+    expect(genererSieges(EFFECTIFS, parSiege).map((s) => s.g)).toEqual(parSiege);
   });
 
   it("range les sièges de gauche à droite, index = rang d'angle", () => {

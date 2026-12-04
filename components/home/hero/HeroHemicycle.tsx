@@ -16,12 +16,15 @@ import type { EtatPoints } from "./etat";
 import type { TempsForts } from "./types";
 
 /**
- * La carte se pose dans le creux de l'hémicycle (maquette : 360 px sous le
- * haut du bloc de 456). Elle reste dans le flux, remontée sur le bas du SVG :
- * une marge en % se calcule sur la largeur, et le SVG fait largeur × 456/1368.
+ * La carte se pose dans le creux de l'hémicycle, sous les premiers rangs du
+ * plan réel : 380 px sous le haut du cadre (maquette : 360 sur 456, le creux
+ * du plan approché était plus large). Elle reste dans le flux, remontée sur
+ * le bas du SVG : une marge en % se calcule sur la largeur, et le SVG fait
+ * largeur × VUE.hauteur / VUE.largeur.
  * La légende suit ainsi la vraie hauteur de la carte.
  */
-const CARTE_DANS_LE_CREUX = `-${(((VUE.hauteur - 360) / VUE.largeur) * 100).toFixed(3)}%`;
+const CREUX = 380;
+const CARTE_DANS_LE_CREUX = `-${(((VUE.hauteur - CREUX) / VUE.largeur) * 100).toFixed(3)}%`;
 /** Onde de réaction : elle suit la citation, l'effet après la cause. */
 const DELAI_ONDE_MS = 700;
 const DUREE_ONDE_MS = 1400;
@@ -63,7 +66,10 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
   const actif = useVisible();
   const [reglages, setReglages] = useReglages();
 
-  const sieges = React.useMemo(() => genererSieges(donnees.groupes.map((g) => g.sieges)), [donnees.groupes]);
+  const sieges = React.useMemo(
+    () => genererSieges(donnees.groupes.map((g) => g.sieges), donnees.groupeParSiege),
+    [donnees.groupes, donnees.groupeParSiege]
+  );
   const ecran = React.useMemo(() => siegesEcran(sieges), [sieges]);
 
   const [recherche, setRecherche] = React.useState<EtatRecherche>(RECHERCHE_INACTIVE);

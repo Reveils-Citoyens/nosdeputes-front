@@ -15,6 +15,7 @@ import {
   type ScrutinSeance,
 } from "./selection";
 import { pointsReaction } from "./didascalies";
+import { INDEX_PLACE } from "@/components/home/hero/geometrie";
 
 describe("construireHemicycle", () => {
   const groupes = [
@@ -27,17 +28,28 @@ describe("construireHemicycle", () => {
     { uid: "PA1", prenom: "A", nom: "Un", groupeUid: "PO-LFI", placeHemicycle: "12" },
     { uid: "PA2", prenom: "B", nom: "Deux", groupeUid: "PO-LFI", placeHemicycle: "5" },
     { uid: "PA4", prenom: "D", nom: "Quatre", groupeUid: "PO-SOC", placeHemicycle: null },
+    { uid: "PA5", prenom: "E", nom: "Cinq", groupeUid: "PO-SOC", placeHemicycle: "12" },
     { uid: "PA9", prenom: "Z", nom: "Ministre", groupeUid: "PO-INCONNU", placeHemicycle: null },
   ];
   const h = construireHemicycle(deputes, groupes);
 
   it("range les groupes de gauche à droite avec leurs effectifs réels", () => {
-    expect(h.groupes.map((g) => [g.abrev, g.sieges])).toEqual([["LFI-NFP", 2], ["SOC", 1], ["RN", 1]]);
+    expect(h.groupes.map((g) => [g.abrev, g.sieges])).toEqual([["LFI-NFP", 2], ["SOC", 2], ["RN", 1]]);
   });
 
-  it("ordonne les députés d'un groupe par numéro de siège AN", () => {
-    expect(h.parUid.get("PA2")!.siege).toBeLessThan(h.parUid.get("PA1")!.siege);
-    expect(h.occupants[h.parUid.get("PA2")!.siege]).toEqual({ nom: "B Deux", slug: "b-deux" });
+  it("met chaque député à sa place réelle du plan de l'AN", () => {
+    expect(h.parUid.get("PA2")!.siege).toBe(INDEX_PLACE.get(5));
+    expect(h.parUid.get("PA3")!.siege).toBe(INDEX_PLACE.get(600));
+    expect(h.occupants[INDEX_PLACE.get(5)!]).toEqual({ nom: "B Deux", slug: "b-deux" });
+    expect(h.groupeParSiege[INDEX_PLACE.get(600)!]).toBe(2);
+  });
+
+  it("donne une place libre à un député sans numéro ou sur une place déjà prise", () => {
+    // PA1 (n° 12) passe avant PA5 (n° 12 aussi) : uid le plus petit.
+    expect(h.parUid.get("PA1")!.siege).toBe(INDEX_PLACE.get(12));
+    const places = ["PA1", "PA2", "PA3", "PA4", "PA5"].map((u) => h.parUid.get(u)!.siege);
+    expect(new Set(places).size).toBe(5);
+    expect(h.groupeParSiege.filter((g) => g !== -1)).toHaveLength(5);
   });
 
   it("ignore les acteurs hors groupe connu", () => {

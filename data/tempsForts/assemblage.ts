@@ -174,6 +174,7 @@ export function assembler(e: Entrees): TempsForts {
     scrutins,
     etapes,
     occupants: h.occupants,
+    groupeParSiege: h.groupeParSiege,
   };
 }
 
