@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exemplesRecherche, siegeActeur } from "./recherche";
+import { siegeActeur } from "./recherche";
 import { genererSieges } from "./geometrie";
 import { tempsFortsDeFixture } from "./donnees";
 
@@ -23,14 +23,5 @@ describe("siegeActeur", () => {
 
   it("n'allume rien pour un député hors de l'hémicycle", () => {
     expect(siegeActeur(d, sieges, { uid: "PA1", groupeParlementaireUid: "PO000", placeHemicycle: null })).toBeNull();
-  });
-});
-
-describe("exemplesRecherche", () => {
-  it("alterne député, code postal et dossier, tirés de la timeline", () => {
-    const ex = exemplesRecherche(d);
-    expect(ex.slice(0, 3).map((e) => e[0])).toEqual(["Un député :", "Un code postal :", "Un dossier :"]);
-    expect(d.citations.some((c) => c.orateur.nom === ex[0][1])).toBe(true);
-    expect(d.dossiers.some((x) => x.court.toLowerCase() === ex[2][1])).toBe(true);
   });
 });

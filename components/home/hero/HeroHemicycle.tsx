@@ -6,10 +6,9 @@ import HemicycleSvg from "./HemicycleSvg";
 import CarteTempsFort from "./CarteTempsFort";
 import EtiquetteSiege from "./EtiquetteSiege";
 import LegendeTempsForts from "./LegendeTempsForts";
-import ExemplesRecherche from "./ExemplesRecherche";
 import ReglagesHero, { useReglages } from "./ReglagesHero";
 import SearchBar, { type EtatRecherche } from "../SearchBar";
-import { exemplesRecherche, siegeActeur } from "./recherche";
+import { siegeActeur } from "./recherche";
 import { VUE, enPourcentage, genererSieges, siegesEcran } from "./geometrie";
 import { useCarrousel } from "./carrousel";
 import type { EtatPoints } from "./etat";
@@ -63,7 +62,6 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
 
   const [recherche, setRecherche] = React.useState<EtatRecherche>(RECHERCHE_INACTIVE);
   const sourdine = recherche.actif;
-  const exemples = React.useMemo(() => exemplesRecherche(donnees), [donnees]);
   const siegeSurligne = React.useMemo(
     () => (sourdine && recherche.acteur ? siegeActeur(donnees, sieges, recherche.acteur) : null),
     [sourdine, recherche.acteur, donnees, sieges]
@@ -166,7 +164,6 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
           <SearchBar
             variante="hero"
             onEtatChange={setRecherche}
-            exemples={<ExemplesRecherche exemples={exemples} reduit={reduit} />}
           />
         </Box>
       </Box>

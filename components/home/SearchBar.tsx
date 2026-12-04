@@ -71,12 +71,10 @@ export type EtatRecherche = {
 type SearchBarProps = {
   /** « hero » : 512 × 60 dans la hero de l'accueil (maquette Figma), loupe à gauche, sans ligne d'exemple. */
   variante?: "defaut" | "hero";
-  /** Remplace le texte indicatif tant que le champ est vide (décoratif). */
-  exemples?: React.ReactNode;
   onEtatChange?: (etat: EtatRecherche) => void;
 };
 
-export default function SearchBar({ variante = "defaut", exemples, onEtatChange }: SearchBarProps = {}) {
+export default function SearchBar({ variante = "defaut", onEtatChange }: SearchBarProps = {}) {
   const hero = variante === "hero";
   const [focus, setFocus] = React.useState(false);
   const [survol, setSurvol] = React.useState<ActeurSearchResult | DossierSearchResult | null>(null);
@@ -218,12 +216,16 @@ export default function SearchBar({ variante = "defaut", exemples, onEtatChange 
                   "& .MuiOutlinedInput-notchedOutline": { border: "1px solid rgba(24,24,27,0.3)" },
                   "&.Mui-focused .MuiOutlinedInput-notchedOutline": { border: "2px solid #18181B" },
                   "& .MuiAutocomplete-input": { pl: "0 !important" },
+                  // Texte indicatif immobile, en gris clair (Gray/500).
+                  "& .MuiAutocomplete-input::placeholder": { color: "#71717A", opacity: 1 },
                 }),
               },
             }}
             fullWidth
             placeholder={
-              exemples ? undefined : "Entrez un code postal, un nom de député ou un nom de dossier législatif"
+              hero
+                ? "Un député, un code postal ou un dossier"
+                : "Entrez un code postal, un nom de député ou un nom de dossier législatif"
             }
             inputProps={{
               ...params.inputProps,
@@ -235,24 +237,6 @@ export default function SearchBar({ variante = "defaut", exemples, onEtatChange 
                 <>
                   {hero && <SearchIcon aria-hidden="true" sx={{ fontSize: 20, color: "#18181B", mr: "12px", flex: "none" }} />}
                   {params.InputProps.startAdornment}
-                  {exemples && inputValue === "" && (
-                    <Box
-                      aria-hidden="true"
-                      sx={{
-                        position: "absolute",
-                        // Après la loupe : 24 px de marge, 20 px d'icône, 12 px d'écart.
-                        left: hero ? "56px" : "21px",
-                        right: 56,
-                        top: "50%",
-                        mt: "-12px",
-                        height: 24,
-                        overflow: "hidden",
-                        pointerEvents: "none",
-                      }}
-                    >
-                      {exemples}
-                    </Box>
-                  )}
                 </>
               ),
               endAdornment: params.InputProps.endAdornment,
