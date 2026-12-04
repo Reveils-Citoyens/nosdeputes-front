@@ -5,7 +5,7 @@ import IconButton from "@mui/material/IconButton";
 import { ChevronLeft, ChevronRight } from "@mui/icons-material";
 import Link from "@/components/navigation/NavigationLink";
 import BadgeGroupe from "./BadgeGroupe";
-import { COULEURS_VOTE } from "./ScenePoints";
+import { COULEURS_VOTE } from "./HemicycleSvg";
 import type { Evenement } from "./carrousel";
 import type { TempsForts } from "./types";
 

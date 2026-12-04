@@ -1,12 +1,11 @@
 /**
- * Géométrie de l'hémicycle en 3D, reprise de la maquette (variante D).
+ * Géométrie de l'hémicycle, projetée depuis la 3D de la maquette (variante D).
  *
  * Trois repères :
  * - le plan : 1000 × 500, centre de l'arc en (500, 490), où vivent les sièges ;
  * - la scène : 1440 × 820 (la maquette moins sa nav de 80 px), où le plan est
- *   posé, mis à l'échelle et basculé en CSS 3D ;
- * - l'écran : la scène, réduite si le conteneur fait moins de 1440 px, autour
- *   de l'ancre (720, 640), le creux de l'hémicycle.
+ *   posé, mis à l'échelle, basculé et vu en perspective (calcul, pas de CSS 3D) ;
+ * - l'écran : le cadre VUE de la scène, en SVG, à l'échelle de la largeur.
  *
  * Il n'existe pas de correspondance numéro de siège (placeHemicycle) →
  * coordonnées : les sièges sont générés, groupes dans l'ordre gauche-droite.
@@ -33,9 +32,6 @@ export const SCENE = {
   point: 10,
   /** Hauteur d'un gradin, en px de plan. */
   gradin: 4,
-  /** Ancre de la réduction à l'écran : creux de l'hémicycle, sous la carte. */
-  ancreX: 720,
-  ancreY: 640,
 } as const;
 
 export type Siege = {
@@ -118,8 +114,11 @@ export function lp(x: number, y: number): { x: number; y: number } {
   return { x: CX + (x - CX) * SCENE.ecartement, y: CY + (y - CY) * SCENE.ecartement };
 }
 
-/** Où apparaît, dans la scène, un point du plan soulevé de z px. */
-export function proj(x: number, y: number, z = 0): { x: number; y: number } {
+/**
+ * Où apparaît, dans la scène, un point du plan soulevé de z px, et son
+ * facteur de perspective (un objet plus proche paraît plus grand).
+ */
+export function proj(x: number, y: number, z = 0): { x: number; y: number; f: number } {
   const p = lp(x, y);
   const th = (SCENE.inclinaison * Math.PI) / 180;
   const X = p.x - CX;
@@ -131,7 +130,7 @@ export function proj(x: number, y: number, z = 0): { x: number; y: number } {
   const wy = SCENE.oy + CY + s * Y1;
   const wz = s * Z1;
   const f = SCENE.perspective / Math.max(1, SCENE.perspective - wz);
-  return { x: SCENE.pox + (wx - SCENE.pox) * f, y: SCENE.poy + (wy - SCENE.poy) * f };
+  return { x: SCENE.pox + (wx - SCENE.pox) * f, y: SCENE.poy + (wy - SCENE.poy) * f, f };
 }
 
 /** Hauteur de repos d'un siège : un gradin par rang. */
@@ -139,32 +138,53 @@ export function hauteurSiege(s: Siege): number {
   return s.rang * SCENE.gradin;
 }
 
-/** Cadre d'affichage : largeur du conteneur et réduction de la scène. */
-export type Cadre = { largeur: number; hauteur: number; reduction: number };
+/**
+ * Cadre de l'hémicycle dans la scène : le bloc « Hémicycle 3D » de la
+ * maquette (1368 × 456, à 36 px du bord et 260 px sous la nav). Le SVG en
+ * fait son viewBox : il se met à l'échelle de la largeur disponible en CSS.
+ */
+export const VUE = { x: 36, y: 260, largeur: 1368, hauteur: 456 } as const;
 
-export function cadrePour(largeur: number): Cadre {
-  return { largeur, hauteur: SCENE.hauteur, reduction: Math.min(1, largeur / SCENE.largeur) };
-}
+/** Soulèvements possibles d'un siège (px de plan) : repos, réaction, orateur, recherche. */
+export const SOULEVEMENTS = [0, 12, 26, 40] as const;
+export type Soulevement = (typeof SOULEVEMENTS)[number];
+
+export type SiegeEcran = {
+  /** Centre du point au repos, dans le viewBox. */
+  cx: number;
+  cy: number;
+  /** Rayon au repos : 5 px (point de 10 px) × perspective. */
+  r: number;
+  /** Décalage vertical pour chaque soulèvement, dans l'ordre de SOULEVEMENTS. */
+  dy: number[];
+};
+
+const arrondi = (n: number) => Math.round(n * 10) / 10;
 
 /**
- * Abscisse à l'écran exprimée depuis le centre du conteneur : le HTML rendu
- * côté serveur (cadre de 1440) reste juste pour toute largeur ≥ 1440.
+ * Projection 2D des sièges, calculée une fois : le SVG n'a plus de 3D, juste
+ * des cercles placés là où la scène 3D les montrait. Arrondie au dixième : le
+ * rendu serveur et le navigateur doivent produire les mêmes attributs.
  */
-export function gauche(c: Cadre, x: number): string {
-  return `calc(50% + ${(x - c.largeur / 2).toFixed(1)}px)`;
+export function siegesEcran(sieges: Siege[]): SiegeEcran[] {
+  return sieges.map((s) => {
+    const z0 = hauteurSiege(s);
+    const repos = proj(s.x, s.y, z0);
+    return {
+      cx: arrondi(repos.x),
+      cy: arrondi(repos.y),
+      r: arrondi((SCENE.point / 2) * repos.f),
+      dy: SOULEVEMENTS.map((z) => arrondi(proj(s.x, s.y, z0 + z).y - repos.y)),
+    };
+  });
 }
 
-/** Point de la scène → point de l'écran (repère du conteneur). */
-export function versEcran(c: Cadre, p: { x: number; y: number }): { x: number; y: number } {
+/** Position d'un point du viewBox, en % du cadre (pour placer du HTML par-dessus). */
+export function enPourcentage(x: number, y: number): { left: string; top: string } {
   return {
-    x: c.largeur / 2 + (p.x - SCENE.ancreX) * c.reduction,
-    y: SCENE.ancreY + (p.y - SCENE.ancreY) * c.reduction,
+    left: `${(((x - VUE.x) / VUE.largeur) * 100).toFixed(3)}%`,
+    top: `${(((y - VUE.y) / VUE.hauteur) * 100).toFixed(3)}%`,
   };
-}
-
-/** Projection d'un siège à l'écran, soulevé de `lift` px au-dessus de son gradin. */
-export function siegeAEcran(c: Cadre, s: Siege, lift = 0): { x: number; y: number } {
-  return versEcran(c, proj(s.x, s.y, hauteurSiege(s) + lift));
 }
 
 // ─── Aléatoire déterministe ──────────────────────────────────────────────────

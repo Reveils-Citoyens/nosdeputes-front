@@ -23,20 +23,15 @@ async function tempsForts(): Promise<TempsForts | null> {
 }
 
 /**
- * Desktop (md et plus) : l'hémicycle vivant. Mobile, ou sans temps forts en
- * production : l'ancienne hero.
+ * L'hémicycle vivant, à toutes les largeurs. Sans temps forts en production :
+ * l'ancienne hero.
  */
 export default async function HeroSection() {
   const donnees = await tempsForts();
   if (!donnees) return <HeroFrame searchContent={<SearchBar />} />;
   return (
-    <>
-      <Box sx={{ display: { xs: "block", md: "none" } }}>
-        <HeroFrame searchContent={<SearchBar />} />
-      </Box>
-      <Box component="section" aria-label="Accueil" sx={{ display: { xs: "none", md: "block" } }}>
-        <HeroHemicycle donnees={donnees} />
-      </Box>
-    </>
+    <Box component="section" aria-label="Accueil">
+      <HeroHemicycle donnees={donnees} />
+    </Box>
   );
 }

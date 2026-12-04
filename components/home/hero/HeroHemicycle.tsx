@@ -2,23 +2,20 @@
 import * as React from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import ScenePoints from "./ScenePoints";
-import CarteTempsFort, { LARGEUR_CARTE } from "./CarteTempsFort";
+import HemicycleSvg from "./HemicycleSvg";
+import CarteTempsFort from "./CarteTempsFort";
 import EtiquetteSiege from "./EtiquetteSiege";
 import LegendeTempsForts from "./LegendeTempsForts";
 import ExemplesRecherche from "./ExemplesRecherche";
 import SearchBar, { type EtatRecherche } from "../SearchBar";
 import { exemplesRecherche, siegeActeur } from "./recherche";
-import { SCENE, cadrePour, genererSieges, gauche, siegeAEcran } from "./geometrie";
+import { VUE, enPourcentage, genererSieges, siegesEcran } from "./geometrie";
 import { useCarrousel } from "./carrousel";
 import type { EtatPoints } from "./etat";
 import type { TempsForts } from "./types";
 
-/** Mise en page de la maquette « Hero · carousel », dans le repère de la scène. */
-const HAUT_TEXTE = 32;
-const LARGEUR_RECHERCHE = 512;
-const HAUT_CARTE = 620;
-const HAUT_LEGENDE = 766;
+/** La carte se pose dans le creux de l'hémicycle (maquette : 360 px sous le haut du bloc de 456). */
+const CARTE_DANS_LE_CREUX = `${((360 / VUE.hauteur) * 100).toFixed(2)}%`;
 /** Onde de réaction : elle suit la citation, l'effet après la cause. */
 const DELAI_ONDE_MS = 700;
 const DUREE_ONDE_MS = 1400;
@@ -28,19 +25,6 @@ type Props = {
   /** Ondes de réaction : les points du groupe qui réagit s'allument. Désactivées par défaut. */
   reactions?: boolean;
 };
-
-function useLargeur(ref: React.RefObject<HTMLElement | null>): number {
-  const [largeur, setLargeur] = React.useState<number>(SCENE.largeur);
-  React.useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setLargeur(el.clientWidth);
-    const ro = new ResizeObserver(([e]) => setLargeur(Math.round(e.contentRect.width)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref]);
-  return largeur;
-}
 
 function useMouvementReduit(): boolean {
   const [reduit, setReduit] = React.useState(false);
@@ -54,37 +38,27 @@ function useMouvementReduit(): boolean {
   return reduit;
 }
 
-/**
- * Vrai si la hero est réellement à l'écran : desktop (md, 900 px) et onglet
- * visible. Sur mobile elle est masquée en CSS, le carrousel ne doit pas tourner.
- */
-function useActif(): boolean {
-  const [actif, setActif] = React.useState(false);
+/** Faux tant que l'onglet est caché : le carrousel n'avance pas pour personne. */
+function useVisible(): boolean {
+  const [visible, setVisible] = React.useState(false);
   React.useEffect(() => {
-    const mq = window.matchMedia("(min-width: 900px)");
-    const maj = () => setActif(mq.matches && !document.hidden);
+    const maj = () => setVisible(!document.hidden);
     maj();
-    mq.addEventListener("change", maj);
     document.addEventListener("visibilitychange", maj);
-    return () => {
-      mq.removeEventListener("change", maj);
-      document.removeEventListener("visibilitychange", maj);
-    };
+    return () => document.removeEventListener("visibilitychange", maj);
   }, []);
-  return actif;
+  return visible;
 }
 
 const RECHERCHE_INACTIVE: EtatRecherche = { actif: false, acteur: null, dossier: null };
 
 export default function HeroHemicycle({ donnees, reactions = false }: Props) {
-  const conteneur = React.useRef<HTMLDivElement>(null);
-  const largeur = useLargeur(conteneur);
-  const cadre = React.useMemo(() => cadrePour(largeur), [largeur]);
   const reduit = useMouvementReduit();
   const allure = reduit ? 0.5 : 1;
-  const actif = useActif();
+  const actif = useVisible();
 
   const sieges = React.useMemo(() => genererSieges(donnees.groupes.map((g) => g.sieges)), [donnees.groupes]);
+  const ecran = React.useMemo(() => siegesEcran(sieges), [sieges]);
 
   const [recherche, setRecherche] = React.useState<EtatRecherche>(RECHERCHE_INACTIVE);
   const sourdine = recherche.actif;
@@ -134,27 +108,33 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
   }, [sourdine, siegeSurligne, evenement, donnees, onde, apresVote]);
 
   const attenue = { transition: "opacity 300ms ease", opacity: sourdine ? 0.35 : 1 };
+  const siegeTrouve = siegeSurligne !== null ? ecran[siegeSurligne] : null;
+
+  const carte = evenement && (
+    <CarteTempsFort
+      donnees={donnees}
+      evenement={evenement}
+      index={carrousel.index}
+      total={carrousel.evenements.length}
+      sens={carrousel.sens}
+      manuel={carrousel.manuel}
+      reduit={reduit}
+      masque={sourdine}
+      onPrecedent={carrousel.precedent}
+      onSuivant={carrousel.suivant}
+      onPause={setSurvol}
+    />
+  );
 
   return (
-    <Box
-      ref={conteneur}
-      sx={{ position: "relative", width: "100%", height: SCENE.hauteur, overflow: "hidden", bgcolor: "#FFFFFF" }}
-    >
-      {/* Rendue dès le serveur : la hero s'ouvre sur un événement, jamais vide. */}
-      <ScenePoints sieges={sieges} groupes={donnees.groupes} etat={etatPoints} cadre={cadre} allure={allure} reduit={reduit} />
-
+    <Box sx={{ bgcolor: "#FFFFFF", pt: { xs: 3, md: 4 }, pb: { xs: 4, md: "38px" }, overflow: "hidden" }}>
       <Box
         sx={{
-          position: "absolute",
-          zIndex: 3,
-          top: HAUT_TEXTE,
-          left: 0,
-          right: 0,
-          px: 4,
+          px: 2,
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          gap: "24px",
+          gap: { xs: "20px", md: "24px" },
           textAlign: "center",
         }}
       >
@@ -164,15 +144,23 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
         <Box style={attenue} sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
           <Typography
             variant="h1"
-            sx={{ m: 0, fontSize: 44, lineHeight: "52px", fontWeight: 700, letterSpacing: "-0.88px", color: "#18181B" }}
+            sx={{
+              m: 0,
+              fontSize: { xs: 28, sm: 36, md: 44 },
+              lineHeight: { xs: "34px", sm: "44px", md: "52px" },
+              fontWeight: 700,
+              letterSpacing: { xs: "-0.56px", md: "-0.88px" },
+              color: "#18181B",
+              maxWidth: 1178,
+            }}
           >
             Tout comprendre du travail de l&apos;Assemblée nationale
           </Typography>
-          <Box sx={{ maxWidth: 768, fontSize: 16, lineHeight: "32px", color: "#52525B" }}>
+          <Box sx={{ maxWidth: 768, fontSize: 16, lineHeight: { xs: "24px", md: "32px" }, color: "#52525B" }}>
             Suivez les débats, les votes et l&apos;activité de chaque député, séance après séance.
           </Box>
         </Box>
-        <Box sx={{ position: "relative", zIndex: 5, width: LARGEUR_RECHERCHE, maxWidth: "100%", textAlign: "left" }}>
+        <Box sx={{ position: "relative", zIndex: 5, width: 512, maxWidth: "100%", textAlign: "left" }}>
           <SearchBar
             variante="hero"
             onEtatChange={setRecherche}
@@ -181,35 +169,39 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
         </Box>
       </Box>
 
-      {siegeSurligne !== null && recherche.acteur && (
-        <EtiquetteSiege
-          gauche={gauche(cadre, siegeAEcran(cadre, sieges[siegeSurligne], 40).x)}
-          y={siegeAEcran(cadre, sieges[siegeSurligne], 40).y - 18}
-          nom={`${recherche.acteur.prenom} ${recherche.acteur.nom}`}
-          abrev={donnees.groupes[sieges[siegeSurligne].g]?.abrev ?? recherche.acteur.groupeParlementaire?.libelleAbrev ?? ""}
-          couleur={donnees.groupes[sieges[siegeSurligne].g]?.couleur ?? "#71717A"}
-        />
-      )}
-
-      {evenement && (
-        <Box sx={{ position: "absolute", zIndex: 3, top: HAUT_CARTE, left: `calc(50% - ${LARGEUR_CARTE / 2}px)` }}>
-          <CarteTempsFort
-            donnees={donnees}
-            evenement={evenement}
-            index={carrousel.index}
-            total={carrousel.evenements.length}
-            sens={carrousel.sens}
-            manuel={carrousel.manuel}
-            reduit={reduit}
-            masque={sourdine}
-            onPrecedent={carrousel.precedent}
-            onSuivant={carrousel.suivant}
-            onPause={setSurvol}
-          />
+      {/* Cadre de l'hémicycle : 1368 × 456 dans la maquette, à l'échelle de la largeur. */}
+      <Box sx={{ position: "relative", maxWidth: VUE.largeur, mx: "auto", mt: { xs: 3, md: 1 }, px: { xs: 2, md: 4, lg: 0 } }}>
+        <Box sx={{ position: "relative" }}>
+          {/* Rendu dès le serveur : la hero s'ouvre sur un événement, jamais vide. */}
+          <HemicycleSvg sieges={sieges} ecran={ecran} groupes={donnees.groupes} etat={etatPoints} allure={allure} reduit={reduit} />
+          {siegeTrouve && recherche.acteur && (
+            <EtiquetteSiege
+              {...enPourcentage(siegeTrouve.cx, siegeTrouve.cy + siegeTrouve.dy[3])}
+              nom={`${recherche.acteur.prenom} ${recherche.acteur.nom}`}
+              abrev={donnees.groupes[sieges[siegeSurligne!].g]?.abrev ?? recherche.acteur.groupeParlementaire?.libelleAbrev ?? ""}
+              couleur={donnees.groupes[sieges[siegeSurligne!].g]?.couleur ?? "#71717A"}
+            />
+          )}
+          {/* Grand écran : la carte dans le creux de l'hémicycle. Plus étroit, le
+              creux devient trop petit : elle passe dessous, dans le flux. */}
+          <Box
+            sx={{
+              position: { xs: "relative", lg: "absolute" },
+              zIndex: 3,
+              top: { lg: CARTE_DANS_LE_CREUX },
+              left: { lg: "50%" },
+              transform: { lg: "translateX(-50%)" },
+              display: "flex",
+              justifyContent: "center",
+              mt: { xs: 3, lg: 0 },
+            }}
+          >
+            {carte}
+          </Box>
         </Box>
-      )}
+      </Box>
 
-      <Box sx={{ position: "absolute", zIndex: 3, top: HAUT_LEGENDE, left: 0, right: 0 }} style={attenue}>
+      <Box sx={{ mt: { xs: 3, lg: "50px" }, px: 2 }} style={attenue}>
         <LegendeTempsForts nbSeances={donnees.seances.length} />
       </Box>
     </Box>
