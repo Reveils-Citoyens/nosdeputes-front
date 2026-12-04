@@ -114,12 +114,15 @@ function HemicycleSvg({ sieges, ecran, groupes, etat, onSurvol, balayage, cascad
     survolRef.current = i;
     onSurvol(i);
   };
-  const surMouvement = (e: React.PointerEvent) => {
-    if (e.pointerType !== "mouse" || !svgRef.current) return;
-    const ctm = svgRef.current.getScreenCTM();
-    if (!ctm) return;
+  const siegeSous = (e: React.PointerEvent) => {
+    const ctm = svgRef.current?.getScreenCTM();
+    if (!ctm) return null;
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
-    survoler(siegeSousPointeur(sieges, ecran, p.x, p.y));
+    return siegeSousPointeur(sieges, ecran, p.x, p.y);
+  };
+  const surMouvement = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    survoler(siegeSous(e));
   };
   // Délai d'un siège : sa place gauche → droite, plus son rang dans la tranche.
   // Le dernier siège du dernier rang bascule au bout de la durée du balayage.

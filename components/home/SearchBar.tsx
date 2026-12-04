@@ -74,8 +74,25 @@ type SearchBarProps = {
   onEtatChange?: (etat: EtatRecherche) => void;
 };
 
+/**
+ * Écran étroit (sous 480 px) : l'invite de la hero y est raccourcie pour
+ * tenir en entier. Lu après l'hydratation, faux au rendu serveur.
+ */
+function useEtroit(): boolean {
+  const [etroit, setEtroit] = React.useState(false);
+  React.useEffect(() => {
+    const mq = window.matchMedia("(max-width: 479.95px)");
+    const maj = () => setEtroit(mq.matches);
+    maj();
+    mq.addEventListener("change", maj);
+    return () => mq.removeEventListener("change", maj);
+  }, []);
+  return etroit;
+}
+
 export default function SearchBar({ variante = "defaut", onEtatChange }: SearchBarProps = {}) {
   const hero = variante === "hero";
+  const etroit = useEtroit();
   const [focus, setFocus] = React.useState(false);
   const [survol, setSurvol] = React.useState<ActeurSearchResult | DossierSearchResult | null>(null);
   const router = useRouter();
@@ -224,7 +241,9 @@ export default function SearchBar({ variante = "defaut", onEtatChange }: SearchB
             fullWidth
             placeholder={
               hero
-                ? "Un député, un code postal ou un dossier"
+                ? etroit
+                  ? "Député, code postal, dossier…"
+                  : "Un député, un code postal ou un dossier"
                 : "Entrez un code postal, un nom de député ou un nom de dossier législatif"
             }
             inputProps={{

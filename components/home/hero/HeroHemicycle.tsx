@@ -8,7 +8,6 @@ import HemicycleSvg from "./HemicycleSvg";
 import CarteTempsFort from "./CarteTempsFort";
 import EtiquetteSiege, { type EtiquetteHandle } from "./EtiquetteSiege";
 import LegendeTempsForts from "./LegendeTempsForts";
-import ReglagesHero, { useReglages } from "./ReglagesHero";
 import SearchBar, { type EtatRecherche } from "../SearchBar";
 import { VUE, enPourcentage, genererSieges, siegesEcran } from "./geometrie";
 import { useCarrousel } from "./carrousel";
@@ -25,6 +24,9 @@ import type { TempsForts } from "./types";
  */
 const CREUX = 380;
 const CARTE_DANS_LE_CREUX = `-${(((VUE.hauteur - CREUX) / VUE.largeur) * 100).toFixed(3)}%`;
+/** Balayage gauche → droite d'un vote, en ms, et part de la cascade dans chaque tranche. */
+const BALAYAGE_MS = 2000;
+const CASCADE = 0.45;
 /** Onde de réaction : elle suit la citation, l'effet après la cause. */
 const DELAI_ONDE_MS = 700;
 const DUREE_ONDE_MS = 1400;
@@ -64,7 +66,6 @@ const RECHERCHE_INACTIVE: EtatRecherche = { actif: false, acteur: null, dossier:
 export default function HeroHemicycle({ donnees, reactions = false }: Props) {
   const reduit = useMouvementReduit();
   const actif = useVisible();
-  const [reglages, setReglages] = useReglages();
 
   const sieges = React.useMemo(
     () => genererSieges(donnees.groupes.map((g) => g.sieges), donnees.groupeParSiege),
@@ -163,7 +164,7 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
       sens={carrousel.sens}
       manuel={carrousel.manuel}
       reduit={reduit}
-      balayage={reglages.balayage}
+      balayage={BALAYAGE_MS}
       masque={sourdine}
       onPrecedent={carrousel.precedent}
       onSuivant={carrousel.suivant}
@@ -214,18 +215,20 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
       </Box>
 
       {/* Cadre de l'hémicycle : 1368 × 456 dans la maquette, à l'échelle de la largeur. */}
-      <Box sx={{ position: "relative", maxWidth: VUE.largeur, mx: "auto", mt: { xs: 3, md: 1 }, px: { xs: 2, md: 4, lg: 0 } }}>
+      <Box sx={{ position: "relative", maxWidth: VUE.largeur, mx: "auto", mt: { xs: 3, md: 1 }, px: { xs: 0, sm: 2, md: 4, lg: 0 } }}>
         <Box sx={{ position: "relative" }}>
           {/* Bloc du seul SVG : l'étiquette s'y place en %, même quand la carte
               passe dessous et allonge le bloc parent. */}
           <Box
-            sx={{ position: "relative" }}
+            // Téléphone : sièges inertes. Quelques pixels chacun, impossibles à
+            // viser au doigt ; l'hémicycle y est une image.
+            sx={{ position: "relative", pointerEvents: { xs: "none", sm: "auto" } }}
             ref={zoneRef}
             onClick={ouvrirFiche}
             onAuxClick={(e) => e.button === 1 && ouvrirFiche(e)}
           >
             {/* Rendu dès le serveur : la hero s'ouvre sur un événement, jamais vide. */}
-            <HemicycleSvg sieges={sieges} ecran={ecran} groupes={donnees.groupes} etat={etatPoints} onSurvol={surSurvol} balayage={reglages.balayage} cascade={reglages.cascade} reduit={reduit} />
+            <HemicycleSvg sieges={sieges} ecran={ecran} groupes={donnees.groupes} etat={etatPoints} onSurvol={surSurvol} balayage={BALAYAGE_MS} cascade={CASCADE} reduit={reduit} />
             <EtiquetteSiege ref={etiquetteRef} reduit={reduit} />
           </Box>
           {/* Grand écran : la carte dans le creux de l'hémicycle. Plus étroit, le
@@ -237,6 +240,8 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
               display: "flex",
               justifyContent: "center",
               mt: { xs: 3, lg: CARTE_DANS_LE_CREUX },
+              // Sur téléphone, l'hémicycle va jusqu'aux bords ; la carte garde ses marges.
+              px: { xs: 2, sm: 0 },
               // Sur toute la largeur, ce bloc couvre le bas de l'hémicycle : seule
               // la carte capte le pointeur, les sièges voisins restent survolables.
               pointerEvents: { lg: "none" },
@@ -247,10 +252,10 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
         </Box>
       </Box>
 
-      <Box sx={{ mt: { xs: 3, lg: "24px" }, px: 2 }} style={attenue}>
+      {/* Sur téléphone, la légende est dans la carte, entre les flèches. */}
+      <Box sx={{ display: { xs: "none", sm: "block" }, mt: { xs: 3, lg: "24px" }, px: 2 }} style={attenue}>
         <LegendeTempsForts nbSeances={donnees.seances.length} />
       </Box>
-      <ReglagesHero reglages={reglages} onChange={setReglages} />
     </Box>
   );
 }
