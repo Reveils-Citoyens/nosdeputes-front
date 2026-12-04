@@ -203,14 +203,19 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
           >
             {/* Rendu dès le serveur : la hero s'ouvre sur un événement, jamais vide. */}
             <HemicycleSvg sieges={sieges} ecran={ecran} groupes={donnees.groupes} etat={etatPoints} survol={survol} onSurvol={setSurvol} balayage={reglages.balayage} cascade={reglages.cascade} reduit={reduit} />
-            {siegeSurvole && groupeSurvole && (
-              <EtiquetteSiege
-                {...enPourcentage(siegeSurvole.cx, siegeSurvole.cy)}
-                nom={occupant?.nom ?? groupeSurvole.libelle}
-                abrev={groupeSurvole.abrev}
-                couleur={groupeSurvole.couleur}
-              />
-            )}
+            <EtiquetteSiege
+              reduit={reduit}
+              cible={
+                siegeSurvole && groupeSurvole
+                  ? {
+                      ...enPourcentage(siegeSurvole.cx, siegeSurvole.cy),
+                      nom: occupant?.nom ?? groupeSurvole.libelle,
+                      abrev: groupeSurvole.abrev,
+                      couleur: groupeSurvole.couleur,
+                    }
+                  : null
+              }
+            />
           </Box>
           {/* Grand écran : la carte dans le creux de l'hémicycle. Plus étroit, le
               creux devient trop petit : elle passe dessous, dans le flux. */}

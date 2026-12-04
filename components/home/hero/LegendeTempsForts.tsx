@@ -101,16 +101,16 @@ export default function LegendeTempsForts({ nbSeances }: Props) {
           <Box sx={{ fontSize: 14, fontWeight: 700, color: ENCRE }}>Comment sont choisis ces temps forts</Box>
           <div>
             Les {nbSeances} dernières séances plénières dont le compte rendu est publié sont rejouées en
-            accéléré. La sélection est automatique, aucune n&apos;est faite à la main.
+            accéléré. Les extraits sont choisis automatiquement.
           </div>
           <div>
-            <Box component="span" sx={{ fontWeight: 600, color: ENCRE }}>Citations</Box> : interventions
-            de députés, hors présidence de séance et formules de procédure, qui ont suscité le plus de
+            <Box component="span" sx={{ fontWeight: 600, color: ENCRE }}>Citations</Box> : sélection
+            d&apos;interventions de députés, hors présidence de séance et formules de procédure, qui ont suscité le plus de
             réactions notées au compte rendu.
           </div>
           <div>
-            <Box component="span" sx={{ fontWeight: 600, color: ENCRE }}>Votes</Box> : scrutins
-            solennels, votes les plus serrés et scrutins à plus forte participation.
+            <Box component="span" sx={{ fontWeight: 600, color: ENCRE }}>Votes</Box> : sélection parmi
+            les scrutins solennels, les votes les plus serrés et les scrutins à plus forte participation.
           </div>
           <Box sx={{ color: "#6B7280" }}>
             Source : comptes rendus et scrutins publics de l&apos;Assemblée nationale.
