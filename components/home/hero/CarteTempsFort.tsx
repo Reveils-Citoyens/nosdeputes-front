@@ -5,6 +5,7 @@ import IconButton from "@mui/material/IconButton";
 import { ChevronLeft, ChevronRight } from "@mui/icons-material";
 import Link from "@/components/navigation/NavigationLink";
 import BadgeGroupe from "./BadgeGroupe";
+import LegendeTempsForts from "./LegendeTempsForts";
 import { COULEURS_VOTE } from "./HemicycleSvg";
 import type { Evenement } from "./carrousel";
 import type { TempsForts } from "./types";
@@ -181,10 +182,13 @@ export default function CarteTempsFort(p: Props) {
           </Box>
         ))}
       </Box>
-      {/* Téléphone : les flèches sous le contenu, la légende entre elles. */}
+      {/* Téléphone : les flèches sous le contenu, la légende et « Comment c'est choisi ? » entre elles. */}
       <Box sx={{ display: { xs: "flex", sm: "none" }, alignItems: "center", justifyContent: "space-between", gap: "12px", mt: "16px" }}>
         <Fleche cote="gauche" onClick={p.onPrecedent} statique />
-        <Box sx={{ fontSize: 14, lineHeight: "20px", color: "#71717A", textAlign: "center" }}>Temps forts des dernières séances</Box>
+        <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px", fontSize: 14, lineHeight: "20px", color: "#71717A", textAlign: "center" }}>
+          Temps forts des dernières séances
+          <LegendeTempsForts nbSeances={p.donnees.seances.length} seulementLien />
+        </Box>
         <Fleche cote="droite" onClick={p.onSuivant} statique />
       </Box>
     </Box>

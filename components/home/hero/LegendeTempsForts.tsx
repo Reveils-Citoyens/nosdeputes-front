@@ -2,12 +2,16 @@
 import * as React from "react";
 import Box from "@mui/material/Box";
 
-type Props = { nbSeances: number };
+type Props = {
+  nbSeances: number;
+  /** Lien « Comment c'est choisi ? » seul (téléphone : la légende est dans la carte). */
+  seulementLien?: boolean;
+};
 
 const ENCRE = "#18181B"; // Gray/900
 const GRIS = "#71717A"; // Gray/500
 
-export default function LegendeTempsForts({ nbSeances }: Props) {
+export default function LegendeTempsForts({ nbSeances, seulementLien = false }: Props) {
   const [ouvert, setOuvert] = React.useState(false);
   const racine = React.useRef<HTMLDivElement>(null);
   const bouton = React.useRef<HTMLButtonElement>(null);
@@ -47,7 +51,7 @@ export default function LegendeTempsForts({ nbSeances }: Props) {
         color: GRIS,
       }}
     >
-      <span>Résumé des temps forts des {nbSeances} dernières séances.</span>
+      {!seulementLien && <span>Résumé des temps forts des {nbSeances} dernières séances.</span>}
       <Box
         component="button"
         type="button"
@@ -80,8 +84,9 @@ export default function LegendeTempsForts({ nbSeances }: Props) {
             position: "absolute",
             bottom: 28,
             left: "50%",
-            width: 420,
-            ml: "-210px",
+            // Centré sur le lien ; sur téléphone, la largeur de l'écran moins 16 px de chaque côté.
+            width: "min(420px, calc(100vw - 32px))",
+            transform: "translateX(-50%)",
             zIndex: 7,
             boxSizing: "border-box",
             p: "16px 20px",
