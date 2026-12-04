@@ -84,6 +84,9 @@ export type TempsForts = {
   citations: CitationTempsFort[];
   scrutins: ScrutinTempsFort[];
   etapes: EtapeTempsFort[];
-  /** Nom du député de chaque siège, dans l'ordre des sièges (survol). Vide dans la fixture. */
-  occupants: (string | null)[];
+  /** Député de chaque siège, dans l'ordre des sièges (survol, clic). Vide dans la fixture. */
+  occupants: (OccupantSiege | null)[];
 };
+
+/** Nom affiché au survol et slug de la fiche (/depute/{slug}). */
+export type OccupantSiege = { nom: string; slug: string };

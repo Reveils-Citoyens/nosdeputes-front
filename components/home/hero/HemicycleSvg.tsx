@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Box from "@mui/material/Box";
-import { VUE, type Siege, type SiegeEcran } from "./geometrie";
+import { VUE, dansHemicycle, hauteurSiege, versPlan, type Siege, type SiegeEcran } from "./geometrie";
 import type { EtatPoints } from "./etat";
 import type { GroupeHemicycle } from "./types";
 
@@ -18,8 +18,8 @@ const GRIS_NON_VOTANT = "#D4D4D8"; // Gray/300
 const GRIS_SOURDINE = "#E4E4E7";
 /** Échelle d'un point survolé : 16 px, comme l'orateur. */
 const ECHELLE_SURVOL = 1.6;
-/** Distance max (px du viewBox) entre le pointeur et un siège pour le survoler. */
-const PORTEE_SURVOL = 14;
+/** Hors de l'hémicycle, portée du survol autour des points du bord (px du viewBox). */
+const PORTEE_BORD = 14;
 
 type Visuel = { couleur: "groupe" | string; echelle: number; soulevement: 0 | 1 | 2 | 3; opacite: number; halo: boolean };
 
@@ -109,15 +109,7 @@ function HemicycleSvg({ sieges, ecran, groupes, etat, survol, onSurvol, balayage
     const ctm = svgRef.current.getScreenCTM();
     if (!ctm) return;
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
-    let meilleur: number | null = null;
-    let distance = PORTEE_SURVOL * PORTEE_SURVOL;
-    for (let i = 0; i < ecran.length; i++) {
-      const d = (ecran[i].cx - p.x) ** 2 + (ecran[i].cy - p.y) ** 2;
-      if (d < distance) {
-        distance = d;
-        meilleur = i;
-      }
-    }
+    const meilleur = siegeSousPointeur(sieges, ecran, p.x, p.y);
     if (meilleur !== survolRef.current) onSurvol(meilleur);
   };
   // Délai d'un siège : sa place gauche → droite, plus son rang dans la tranche.
@@ -171,6 +163,30 @@ function HemicycleSvg({ sieges, ecran, groupes, etat, survol, onSurvol, balayage
       })}
     </Box>
   );
+}
+
+/**
+ * Siège survolé : le plus proche du pointeur. Dans l'hémicycle (entre les
+ * rangs, dans les allées), toujours un siège ; dehors, seulement à moins de
+ * PORTEE_BORD d'un point.
+ */
+export function siegeSousPointeur(sieges: Siege[], ecran: SiegeEcran[], x: number, y: number): number | null {
+  let meilleur = -1;
+  let distance = Infinity;
+  for (let i = 0; i < ecran.length; i++) {
+    const d = (ecran[i].cx - x) ** 2 + (ecran[i].cy - y) ** 2;
+    if (d < distance) {
+      distance = d;
+      meilleur = i;
+    }
+  }
+  if (meilleur < 0) return null;
+  if (distance <= PORTEE_BORD * PORTEE_BORD) return meilleur;
+  // Plus loin : retour au plan, à la hauteur du gradin le plus proche. Entre
+  // les rangs, dans les allées, le siège le plus proche répond toujours.
+  const angles = sieges.map((s) => s.a);
+  const plan = versPlan(x, y, hauteurSiege(sieges[meilleur]));
+  return dansHemicycle(plan, Math.min(...angles), Math.max(...angles)) ? meilleur : null;
 }
 
 /** Un siège ; ne se re-rend que si son état, sa couleur ou son délai change. */

@@ -3,7 +3,8 @@
  * les lectures (base, API) sont dans getTempsForts.ts.
  */
 import { genererSieges } from "@/components/home/hero/geometrie";
-import type { IconeDossier, TypeScrutinTempsFort } from "@/components/home/hero/types";
+import type { IconeDossier, OccupantSiege, TypeScrutinTempsFort } from "@/components/home/hero/types";
+import { slugActeur } from "@/data/mongo/conversionAN";
 import { decouperParagraphe, pointsReaction, type Reaction } from "./didascalies";
 
 // ─── Hémicycle ───────────────────────────────────────────────────────────────
@@ -25,8 +26,8 @@ export type Hemicycle = {
   groupes: (GroupeRef & { sieges: number })[];
   /** uid du député → siège généré et groupe (index). */
   parUid: Map<string, { siege: number; groupe: number; nom: string }>;
-  /** Nom du député de chaque siège généré (null : siège vacant). */
-  occupants: (string | null)[];
+  /** Député de chaque siège généré (null : siège vacant). */
+  occupants: (OccupantSiege | null)[];
 };
 
 const rangGroupe = (abrev: string) => {
@@ -61,14 +62,14 @@ export function construireHemicycle(deputes: DeputeHemicycle[], groupesRefs: Gro
   // Au-delà de 577 (ne devrait pas arriver), les derniers députés n'ont pas de siège.
   const sieges = genererSieges(groupes.map((g) => g.sieges));
   const parUid: Hemicycle["parUid"] = new Map();
-  const occupants: (string | null)[] = sieges.map(() => null);
+  const occupants: Hemicycle["occupants"] = sieges.map(() => null);
   groupes.forEach((g, gi) => {
     const bloc = sieges.filter((s) => s.g === gi).map((s) => s.ord);
     const membres = [...parGroupe.get(g.uid)!].sort((a, b) => numeroSiege(a) - numeroSiege(b) || a.uid.localeCompare(b.uid));
     membres.forEach((d, k) => {
       if (k >= bloc.length) return;
       parUid.set(d.uid, { siege: bloc[k], groupe: gi, nom: `${d.prenom} ${d.nom}` });
-      occupants[bloc[k]] = `${d.prenom} ${d.nom}`;
+      occupants[bloc[k]] = { nom: `${d.prenom} ${d.nom}`, slug: slugActeur(d.prenom, d.nom) };
     });
   });
   return { groupes, parUid, occupants };

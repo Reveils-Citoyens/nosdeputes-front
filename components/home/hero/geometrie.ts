@@ -133,6 +133,40 @@ export function proj(x: number, y: number, z = 0): { x: number; y: number; f: nu
   return { x: SCENE.pox + (wx - SCENE.pox) * f, y: SCENE.poy + (wy - SCENE.poy) * f, f };
 }
 
+/**
+ * Inverse de proj() pour une hauteur z connue : le point du plan (après
+ * écartement retiré) qui apparaît en (x, y) dans la scène.
+ */
+export function versPlan(x: number, y: number, z = 0): { x: number; y: number } {
+  const th = (SCENE.inclinaison * Math.PI) / 180;
+  const s = SCENE.echelle;
+  const P = SCENE.perspective;
+  const A = y - SCENE.poy;
+  // wy - poy s'écrit de deux façons (perspective et bascule) : linéaire en Y.
+  const K = SCENE.oy + CY - SCENE.poy;
+  const Y =
+    ((A * (P - s * z * Math.cos(th))) / P - K + s * z * Math.sin(th)) /
+    (s * Math.cos(th) + (A * s * Math.sin(th)) / P);
+  const f = P / Math.max(1, P - s * (Y * Math.sin(th) + z * Math.cos(th)));
+  const X = (SCENE.pox + (x - SCENE.pox) / f - SCENE.ox - CX) / s;
+  return { x: CX + X / SCENE.ecartement, y: CY + Y / SCENE.ecartement };
+}
+
+/** Demi-écart entre deux rangs, dans le plan : la marge de la zone de survol. */
+const DEMI_RANG = (R1 - R0) / (RANGS - 1) / 2;
+
+/**
+ * Le point du plan tombe-t-il dans l'hémicycle : entre le premier et le
+ * dernier rang (à un demi-rang près), et dans l'arc couvert par les sièges ?
+ */
+export function dansHemicycle(p: { x: number; y: number }, aMin: number, aMax: number): boolean {
+  const r = Math.hypot(p.x - CX, CY - p.y);
+  if (r < R0 - DEMI_RANG || r > R1 + DEMI_RANG) return false;
+  const a = Math.atan2(CY - p.y, p.x - CX);
+  const marge = DEMI_RANG / r;
+  return a >= aMin - marge && a <= aMax + marge;
+}
+
 /** Hauteur de repos d'un siège : un gradin par rang. */
 export function hauteurSiege(s: Siege): number {
   return s.rang * SCENE.gradin;

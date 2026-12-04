@@ -10,8 +10,12 @@ import type { Evenement } from "./carrousel";
 import type { TempsForts } from "./types";
 
 export const LARGEUR_CARTE = 382;
-/** Hauteur réservée au contenu : la plus longue citation (4 lignes) y tient. */
-const HAUTEUR_CONTENU = 132;
+/**
+ * Hauteur réservée au contenu, pour que la page ne saute pas d'un événement à
+ * l'autre. Dans le creux (lg) : la plus longue citation (4 lignes et une ligne
+ * de didascalie) ; un vote (dossier et titre sur 2 lignes chacun) y tient.
+ */
+const HAUTEUR_CONTENU = { xs: 132, lg: 152 };
 const SORTIE_MS = 180;
 
 /**
@@ -104,7 +108,7 @@ export default function CarteTempsFort(p: Props) {
       // Dans le creux de l'hémicycle (lg) : la largeur de la maquette. Dessous,
       // toute la largeur : flèches aux bords, textes sur plusieurs lignes.
       sx={{ position: "relative", width: { xs: "100%", lg: LARGEUR_CARTE }, transition: "opacity 300ms ease", ...ANIMATIONS }}
-      style={{ opacity: p.masque ? 0 : 1, pointerEvents: p.masque ? "none" : undefined }}
+      style={{ opacity: p.masque ? 0 : 1, pointerEvents: p.masque ? "none" : "auto" }}
     >
       <Fleche cote="gauche" onClick={p.onPrecedent} />
       <Fleche cote="droite" onClick={p.onSuivant} />
@@ -204,15 +208,13 @@ const lienTitre = {
   "&:focus-visible": { outline: "2px solid #18181B", outlineOffset: 2, borderRadius: "2px" },
 } as const;
 
-/** Une ligne coupée d'une ellipse dans le creux (lg) ; dessous, jusqu'à `lignes` lignes (téléphone, puis tablette). */
-const surLignes = (lignes: number, lignesTablette = lignes) =>
+/** Texte coupé d'une ellipse au bout de `lignes` lignes (téléphone), puis `lignesTablette`, puis `lignesLarge` dans le creux (lg). */
+const surLignes = (lignes: number, lignesTablette = lignes, lignesLarge = 1) =>
   ({
     overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: { xs: "normal", lg: "nowrap" },
-    display: { xs: "-webkit-box", lg: "block" },
+    display: "-webkit-box",
     WebkitBoxOrient: "vertical",
-    WebkitLineClamp: { xs: lignes, sm: lignesTablette, lg: "unset" },
+    WebkitLineClamp: { xs: lignes, sm: lignesTablette, lg: lignesLarge },
   }) as const;
 
 function ContenuScrutin({
@@ -231,18 +233,11 @@ function ContenuScrutin({
   return (
     <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
       <Box sx={{ ...ENTRE_FLECHES, alignSelf: "stretch", display: "flex", flexDirection: "column", gap: "4px", minHeight: 40, justifyContent: "center" }}>
-        <Box sx={{ fontSize: 14, lineHeight: "16px", color: "#71717A", ...surLignes(2, 1) }}>
-          {dossier ? (
-            <>
-              {/* Titre court dans le creux, titre complet quand la place le permet. */}
-              <Box component="span" sx={{ display: { xs: "none", lg: "inline" } }}>{dossier.court}</Box>
-              <Box component="span" sx={{ display: { xs: "inline", lg: "none" } }}>{dossier.titre}</Box>
-            </>
-          ) : (
-            ETIQUETTES_SCRUTIN[v.type]
-          )}
+        <Box sx={{ fontSize: 14, lineHeight: "16px", color: "#71717A", ...surLignes(2, 1, 2) }}>
+          {/* Titre complet, coupé par l'ellipse : le titre court est déjà tronqué à la source. */}
+          {dossier ? dossier.titre : ETIQUETTES_SCRUTIN[v.type]}
         </Box>
-        <Box component={Link} href={v.url} sx={{ ...lienTitre, fontSize: 16, lineHeight: "18px", fontWeight: 600, ...surLignes(5, 2) }}>
+        <Box component={Link} href={v.url} sx={{ ...lienTitre, fontSize: 16, lineHeight: "18px", fontWeight: 600, ...surLignes(5, 2, 2) }}>
           {v.titre}
         </Box>
       </Box>

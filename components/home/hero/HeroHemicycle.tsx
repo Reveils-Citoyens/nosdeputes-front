@@ -2,6 +2,8 @@
 import * as React from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
+import { useRouter } from "next/navigation";
+import { usePageNavigation } from "@/components/navigation/PageNavigation";
 import HemicycleSvg from "./HemicycleSvg";
 import CarteTempsFort from "./CarteTempsFort";
 import EtiquetteSiege from "./EtiquetteSiege";
@@ -13,8 +15,13 @@ import { useCarrousel } from "./carrousel";
 import type { EtatPoints } from "./etat";
 import type { TempsForts } from "./types";
 
-/** La carte se pose dans le creux de l'hémicycle (maquette : 360 px sous le haut du bloc de 456). */
-const CARTE_DANS_LE_CREUX = `${((360 / VUE.hauteur) * 100).toFixed(2)}%`;
+/**
+ * La carte se pose dans le creux de l'hémicycle (maquette : 360 px sous le
+ * haut du bloc de 456). Elle reste dans le flux, remontée sur le bas du SVG :
+ * une marge en % se calcule sur la largeur, et le SVG fait largeur × 456/1368.
+ * La légende suit ainsi la vraie hauteur de la carte.
+ */
+const CARTE_DANS_LE_CREUX = `-${(((VUE.hauteur - 360) / VUE.largeur) * 100).toFixed(3)}%`;
 /** Onde de réaction : elle suit la citation, l'effet après la cause. */
 const DELAI_ONDE_MS = 700;
 const DUREE_ONDE_MS = 1400;
@@ -106,6 +113,23 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
   const attenue = { transition: "opacity 300ms ease", opacity: sourdine ? 0.35 : 1 };
   const siegeSurvole = survol !== null ? ecran[survol] : null;
   const groupeSurvole = survol !== null ? donnees.groupes[sieges[survol].g] : undefined;
+  const occupant = survol !== null ? (donnees.occupants[survol] ?? null) : null;
+
+  // Clic sur un siège : la fiche du député. Cmd/Ctrl-clic ou clic molette :
+  // un nouvel onglet, comme sur un lien.
+  const navigation = usePageNavigation();
+  const router = useRouter();
+  const ouvrirFiche = (e: React.MouseEvent) => {
+    if (!occupant) return;
+    const href = `/depute/${occupant.slug}`;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) {
+      window.open(href, "_blank", "noopener");
+    } else if (navigation) {
+      navigation.navigate(href);
+    } else {
+      router.push(href);
+    }
+  };
 
   const carte = evenement && (
     <CarteTempsFort
@@ -171,13 +195,18 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
         <Box sx={{ position: "relative" }}>
           {/* Bloc du seul SVG : l'étiquette s'y place en %, même quand la carte
               passe dessous et allonge le bloc parent. */}
-          <Box sx={{ position: "relative" }}>
+          <Box
+            sx={{ position: "relative" }}
+            style={{ cursor: occupant ? "pointer" : undefined }}
+            onClick={ouvrirFiche}
+            onAuxClick={(e) => e.button === 1 && ouvrirFiche(e)}
+          >
             {/* Rendu dès le serveur : la hero s'ouvre sur un événement, jamais vide. */}
             <HemicycleSvg sieges={sieges} ecran={ecran} groupes={donnees.groupes} etat={etatPoints} survol={survol} onSurvol={setSurvol} balayage={reglages.balayage} cascade={reglages.cascade} reduit={reduit} />
             {siegeSurvole && groupeSurvole && (
               <EtiquetteSiege
                 {...enPourcentage(siegeSurvole.cx, siegeSurvole.cy)}
-                nom={donnees.occupants[survol!] ?? groupeSurvole.libelle}
+                nom={occupant?.nom ?? groupeSurvole.libelle}
                 abrev={groupeSurvole.abrev}
                 couleur={groupeSurvole.couleur}
               />
@@ -187,14 +216,14 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
               creux devient trop petit : elle passe dessous, dans le flux. */}
           <Box
             sx={{
-              position: { xs: "relative", lg: "absolute" },
+              position: "relative",
               zIndex: 3,
-              top: { lg: CARTE_DANS_LE_CREUX },
-              left: { lg: "50%" },
-              transform: { lg: "translateX(-50%)" },
               display: "flex",
               justifyContent: "center",
-              mt: { xs: 3, lg: 0 },
+              mt: { xs: 3, lg: CARTE_DANS_LE_CREUX },
+              // Sur toute la largeur, ce bloc couvre le bas de l'hémicycle : seule
+              // la carte capte le pointeur, les sièges voisins restent survolables.
+              pointerEvents: { lg: "none" },
             }}
           >
             {carte}
@@ -202,7 +231,7 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
         </Box>
       </Box>
 
-      <Box sx={{ mt: { xs: 3, lg: "50px" }, px: 2 }} style={attenue}>
+      <Box sx={{ mt: { xs: 3, lg: "24px" }, px: 2 }} style={attenue}>
         <LegendeTempsForts nbSeances={donnees.seances.length} />
       </Box>
       <ReglagesHero reglages={reglages} onChange={setReglages} />
