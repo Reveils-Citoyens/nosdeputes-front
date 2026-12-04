@@ -107,7 +107,12 @@ export default function CarteTempsFort(p: Props) {
       }}
       // Dans le creux de l'hémicycle (lg) : la largeur de la maquette. Dessous,
       // toute la largeur : flèches aux bords, textes sur plusieurs lignes.
-      sx={{ position: "relative", width: { xs: "100%", lg: LARGEUR_CARTE }, transition: "opacity 300ms ease", ...ANIMATIONS }}
+      sx={{
+        position: "relative",
+        width: { xs: "100%", lg: LARGEUR_CARTE },
+        transition: "opacity 300ms ease",
+        ...ANIMATIONS,
+      }}
       style={{ opacity: p.masque ? 0 : 1, pointerEvents: p.masque ? "none" : "auto" }}
     >
       <Fleche cote="gauche" onClick={p.onPrecedent} />
@@ -158,6 +163,11 @@ const visuellementCache = {
   whiteSpace: "nowrap",
 } as const;
 
+/**
+ * Flèche du carrousel. Dans le creux (lg), les premiers rangs du plan réel
+ * descendent jusqu'au haut de la carte : les flèches passent à mi-hauteur,
+ * sous ces rangs, 12 px hors de la carte. Dessous, aux bords, en haut.
+ */
 function Fleche({ cote, onClick }: { cote: "gauche" | "droite"; onClick: () => void }) {
   return (
     <IconButton
@@ -165,9 +175,10 @@ function Fleche({ cote, onClick }: { cote: "gauche" | "droite"; onClick: () => v
       aria-label={cote === "gauche" ? "Temps fort précédent" : "Temps fort suivant"}
       sx={{
         position: "absolute",
+        top: { xs: 0, lg: "50%" },
+        transform: { lg: "translateY(-50%)" },
+        [cote === "gauche" ? "left" : "right"]: { xs: 0, lg: -52 },
         zIndex: 1,
-        top: 0,
-        [cote === "gauche" ? "left" : "right"]: 0,
         width: 40,
         height: 40,
         p: "10px",
@@ -189,12 +200,12 @@ function Fleche({ cote, onClick }: { cote: "gauche" | "droite"; onClick: () => v
 const TEXTE_MAX = 560;
 
 /**
- * Zone de texte entre les deux flèches. Dans le creux (lg) : 40 px de flèche
- * + 8 px, comme la maquette. Dessous, la carte est pleine largeur : le texte
+ * Zone de texte entre les deux flèches. Dans le creux (lg), les flèches sont
+ * hors de la carte : 24 px de marge seulement. Dessous, la carte est pleine largeur : le texte
  * reste centré sur TEXTE_MAX au plus, à 32 px au moins de chaque flèche.
  */
 const ENTRE_FLECHES = {
-  px: { xs: `max(72px, calc((100% - ${TEXTE_MAX}px) / 2))`, lg: "48px" },
+  px: { xs: `max(72px, calc((100% - ${TEXTE_MAX}px) / 2))`, lg: "24px" },
   textAlign: "center",
 } as const;
 
