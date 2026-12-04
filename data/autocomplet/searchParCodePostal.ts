@@ -1,5 +1,6 @@
 import { getParlementDb } from "@/lib/mongodb";
 import type { ActeurSearchResult } from "@/data/mongo/searchActeurParNom";
+import { searchActeurParCommunes } from "@/data/mongo/searchActeurParCommunes";
 
 /** Code postal français : cinq chiffres. */
 export const CODE_POSTAL_RE = /^\d{5}$/;
@@ -34,16 +35,32 @@ interface Suggestion {
   depute?: ApiActeur;
 }
 
-/** Normalise un nom de commune pour comparaison (majuscules, sans accents ni tirets). */
-function normalizeCommuneName(s: string): string {
+/**
+ * Normalise un nom de commune pour comparaison (majuscules, sans accents ni
+ * tirets, sans numéro d'arrondissement).
+ *
+ * L'autocomplete amont nomme les arrondissements (« PARIS 11 », « LYON 03 »,
+ * « MARSEILLE 08 »), geo.api.gouv.fr la commune (« Paris ») : sans ce
+ * rapprochement, aucun code postal de ces trois villes ne trouvait de député.
+ */
+export function normalizeCommuneName(s: string): string {
   return s
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "") // accents
     .toUpperCase()
     .replace(/[-']/g, " ")
     .replace(/\s+/g, " ")
-    .trim();
+    .trim()
+    .replace(/^(PARIS|LYON|MARSEILLE) \d+(ER|E|EME)?( ARRONDISSEMENT)?$/, "$1");
 }
+
+/** Communes d'un code postal, selon geo.api.gouv.fr. */
+type CommunesDuCodePostal = {
+  /** Noms normalisés, pour recouper les suggestions. */
+  noms: Set<string>;
+  /** Codes INSEE, pour le repli par circonscription. */
+  codes: string[];
+};
 
 /**
  * Communes RÉELLEMENT rattachées à un code postal, via geo.api.gouv.fr (source
@@ -53,21 +70,40 @@ function normalizeCommuneName(s: string): string {
  * 33510 = Andernos-les-Bains). Renvoie null si la vérification échoue, auquel
  * cas on n'altère pas la liste (dégradation gracieuse).
  */
-async function communesForCodePostal(codePostal: string): Promise<Set<string> | null> {
+async function communesForCodePostal(codePostal: string): Promise<CommunesDuCodePostal | null> {
   try {
     const res = await fetch(
-      `https://geo.api.gouv.fr/communes?codePostal=${encodeURIComponent(codePostal)}&fields=nom`,
+      `https://geo.api.gouv.fr/communes?codePostal=${encodeURIComponent(codePostal)}&fields=nom,code`,
       { next: { revalidate: 86400 } }
     );
     if (!res.ok) return null;
-    const communes = (await res.json()) as { nom?: string }[];
+    const communes = (await res.json()) as { nom?: string; code?: string }[];
     if (!Array.isArray(communes) || communes.length === 0) return null;
-    return new Set(
-      communes.map((c) => normalizeCommuneName(c.nom ?? "")).filter(Boolean)
-    );
+    return {
+      noms: new Set(communes.map((c) => normalizeCommuneName(c.nom ?? "")).filter(Boolean)),
+      codes: communes.map((c) => c.code ?? "").filter(Boolean),
+    };
   } catch {
     return null;
   }
+}
+
+/**
+ * Suggestions de l'autocomplete qui portent exactement ce code postal (format
+ * « XXXXX NOM ») et, si la vérification a pu se faire, une commune réellement
+ * rattachée à ce code.
+ */
+export function suggestionsDuCodePostal<T extends { autocompletion: string }>(
+  suggestions: T[],
+  codePostal: string,
+  noms: Set<string> | null
+): T[] {
+  return suggestions.filter((s) => {
+    if (s.autocompletion !== codePostal && !s.autocompletion.startsWith(`${codePostal} `)) return false;
+    if (!noms) return true;
+    const commune = s.autocompletion.slice(codePostal.length).trim();
+    return commune === "" || noms.has(normalizeCommuneName(commune));
+  });
 }
 
 /**
@@ -89,40 +125,33 @@ export async function searchActeurParCodePostalTricoteuses(
     ["field", "depute"],
   ]);
 
-  let suggestions: Suggestion[] = [];
-  try {
-    const res = await fetch(`${TRICOTEUSES_URL}?${params}`, {
-      headers: { Accept: "application/json" },
-      next: { revalidate: 86400 },
-    });
-    if (!res.ok) return [];
-    ({ suggestions } = await res.json());
-  } catch {
-    return [];
-  }
+  const lireSuggestions = async (): Promise<Suggestion[]> => {
+    try {
+      const res = await fetch(`${TRICOTEUSES_URL}?${params}`, {
+        headers: { Accept: "application/json" },
+        next: { revalidate: 86400 },
+      });
+      if (!res.ok) return [];
+      const { suggestions } = await res.json();
+      return Array.isArray(suggestions) ? suggestions : [];
+    } catch {
+      return [];
+    }
+  };
+  const [suggestions, communes] = await Promise.all([
+    lireSuggestions(),
+    communesForCodePostal(codePostal),
+  ]);
 
-  // Ne garder que les suggestions dont le code postal de l'autocompletion
-  // correspond EXACTEMENT au code postal saisi (le format est "XXXXX NOM").
-  const exact = suggestions.filter((s) =>
-    s.autocompletion.startsWith(`${codePostal} `) ||
-    s.autocompletion === codePostal
-  );
-
-  // Recoupement geo.api.gouv.fr : l'autocomplete amont indexe aussi les codes
-  // INSEE, qui peuvent coïncider avec le code postal d'une AUTRE commune (ex.
-  // INSEE 33510 = Semens, alors que le code POSTAL 33510 = Andernos). On ne
-  // conserve que les suggestions dont la commune est réellement rattachée à ce
-  // code postal. Si la vérification échoue (null), on n'altère pas la liste.
-  const validCommunes = await communesForCodePostal(codePostal);
-  const verified = validCommunes
-    ? exact.filter((s) => {
-        const communePart = s.autocompletion.slice(codePostal.length).trim();
-        return communePart === "" || validCommunes.has(normalizeCommuneName(communePart));
-      })
-    : exact;
+  // Code postal exact, puis recoupement geo.api.gouv.fr : l'autocomplete amont
+  // indexe aussi les codes INSEE, qui peuvent coïncider avec le code postal
+  // d'une AUTRE commune (ex. INSEE 33510 = Semens, alors que le code POSTAL
+  // 33510 = Andernos). Si la vérification échoue (null), on n'altère pas la
+  // liste.
+  const verified = suggestionsDuCodePostal(suggestions, codePostal, communes?.noms ?? null);
 
   const seen = new Set<string>();
-  const results: ActeurSearchResult[] = [];
+  let results: ActeurSearchResult[] = [];
 
   for (const suggestion of verified) {
     const depute = suggestion.depute;
@@ -164,6 +193,17 @@ export async function searchActeurParCodePostalTricoteuses(
       score: suggestion.score,
       mandatAcheve,
     });
+  }
+
+  // Repli : rien d'exploitable dans l'autocomplete (API indisponible, commune
+  // absente…) alors que le code postal désigne bien une commune. Mieux vaut
+  // tous les députés des circonscriptions qui la couvrent qu'aucun résultat.
+  if (results.length === 0 && communes && communes.codes.length > 0) {
+    try {
+      results = await searchActeurParCommunes(communes.codes);
+    } catch {
+      // Base indisponible : pas de résultat, comme avant le repli.
+    }
   }
 
   // Enrichissement : lookup des infos de groupe parlementaire depuis MongoDB
