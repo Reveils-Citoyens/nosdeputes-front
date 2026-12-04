@@ -43,8 +43,7 @@ type Props = {
   ecran: SiegeEcran[];
   groupes: GroupeHemicycle[];
   etat: EtatPoints;
-  /** Siège sous le pointeur (null : aucun). */
-  survol: number | null;
+  /** Appelé quand le siège sous le pointeur change (null : aucun). */
   onSurvol: (siege: number | null) => void;
   /** Durée du balayage gauche → droite, en ms : la même vers un vote et vers les couleurs de groupe. */
   balayage: number;
@@ -78,14 +77,18 @@ const STYLE = {
     transformBox: "fill-box",
     transformOrigin: "center",
     paintOrder: "stroke",
-    transitionProperty: "transform, fill, fill-opacity, stroke, stroke-opacity",
-    transitionDuration: "420ms, 0s, 0s, 0s, 0s",
+    transitionProperty: "transform, fill, fill-opacity, stroke, stroke-opacity, scale",
+    transitionDuration: "420ms, 0s, 0s, 0s, 0s, 120ms",
     transitionTimingFunction: "cubic-bezier(.2,.8,.2,1)",
   },
+  // Survol : posé directement sur le DOM, sans rendu React. `scale` se
+  // compose avec le transform de l'état, sans le remplacer.
+  "& .siege[data-survol]": { scale: "var(--survol)" },
 };
 const STYLE_REDUIT = {
   ...STYLE_BASE,
   "& .siege": { transformBox: "fill-box", transformOrigin: "center", paintOrder: "stroke", transition: "none" },
+  "& .siege[data-survol]": { scale: "var(--survol)" },
 };
 
 /**
@@ -96,21 +99,27 @@ const STYLE_REDUIT = {
  * Pendant un vote, chaque siège bascule d'un coup au bout de son délai : le
  * balayage gauche → droite, sans aucune interpolation.
  */
-function HemicycleSvg({ sieges, ecran, groupes, etat, survol, onSurvol, balayage, cascade, reduit }: Props) {
+function HemicycleSvg({ sieges, ecran, groupes, etat, onSurvol, balayage, cascade, reduit }: Props) {
   const parlants = etat.mode === "repos" ? new Set(etat.parlants) : null;
 
   // Survol : le siège le plus proche du pointeur, s'il est assez près. Plus
   // facile à viser qu'un cercle de 10 px. Souris seulement.
   const svgRef = React.useRef<SVGSVGElement>(null);
-  const survolRef = React.useRef(survol);
-  survolRef.current = survol;
+  const survolRef = React.useRef<number | null>(null);
+  const survoler = (i: number | null) => {
+    if (i === survolRef.current) return;
+    const cercles = svgRef.current?.children;
+    if (survolRef.current !== null) cercles?.[survolRef.current]?.removeAttribute("data-survol");
+    if (i !== null) cercles?.[i]?.setAttribute("data-survol", "");
+    survolRef.current = i;
+    onSurvol(i);
+  };
   const surMouvement = (e: React.PointerEvent) => {
     if (e.pointerType !== "mouse" || !svgRef.current) return;
     const ctm = svgRef.current.getScreenCTM();
     if (!ctm) return;
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
-    const meilleur = siegeSousPointeur(sieges, ecran, p.x, p.y);
-    if (meilleur !== survolRef.current) onSurvol(meilleur);
+    survoler(siegeSousPointeur(sieges, ecran, p.x, p.y));
   };
   // Délai d'un siège : sa place gauche → droite, plus son rang dans la tranche.
   // Le dernier siège du dernier rang bascule au bout de la durée du balayage.
@@ -119,48 +128,53 @@ function HemicycleSvg({ sieges, ecran, groupes, etat, survol, onSurvol, balayage
   const delaiBalayage = (s: Siege) =>
     (s.ord / dernierOrd) * balayage * (1 - cascade) + (s.rang / dernierRang) * balayage * cascade;
 
+  const plan = sieges.map((s, i) => {
+    let e: Etat = "repos";
+    let delai = 0;
+    // Vote et retour au repos : bascule sèche de chaque siège à son délai.
+    let discret = false;
+    if (etat.mode === "sourdine") {
+      e = "sourdine";
+    } else if (etat.mode === "vote") {
+      e = POSITIONS[Number(etat.positions[i] ?? 3)] ?? "nonVotant";
+      delai = delaiBalayage(s);
+      discret = true;
+    } else if (parlants!.has(i)) {
+      e = "orateur";
+    } else if (etat.onde && s.g === etat.onde.groupe) {
+      e = "reaction";
+      delai = Math.abs(s.ord - etat.onde.ancre) * 5;
+    } else if (etat.liberation) {
+      delai = delaiBalayage(s);
+      discret = true;
+    }
+    const couleurGroupe = s.g >= 0 ? groupes[s.g].couleur : GRIS_SOURDINE;
+    return { etat: e, couleurGroupe, delai: reduit ? 0 : Math.round(delai), discret };
+  });
+
+  useBalayage(svgRef, ecran, plan, etat);
+
   return (
     <Box
       component="svg"
       ref={svgRef}
       aria-hidden="true"
       onPointerMove={surMouvement}
-      onPointerLeave={() => onSurvol(null)}
+      onPointerLeave={() => survoler(null)}
       viewBox={`${VUE.x} ${VUE.y} ${VUE.largeur} ${VUE.hauteur}`}
       sx={reduit ? STYLE_REDUIT : STYLE}
     >
-      {sieges.map((s, i) => {
-        let e: Etat = "repos";
-        let delai = 0;
-        // Vote et retour au repos : bascule sèche de chaque siège à son délai.
-        let discret = false;
-        if (etat.mode === "sourdine") {
-          e = "sourdine";
-        } else if (etat.mode === "vote") {
-          e = POSITIONS[Number(etat.positions[i] ?? 3)] ?? "nonVotant";
-          delai = delaiBalayage(s);
-          discret = true;
-        } else if (parlants!.has(i)) {
-          e = "orateur";
-        } else if (etat.onde && s.g === etat.onde.groupe) {
-          e = "reaction";
-          delai = Math.abs(s.ord - etat.onde.ancre) * 5;
-        } else if (etat.liberation) {
-          delai = delaiBalayage(s);
-          discret = true;
-        }
-        return (
-          <SiegeSvg
-            key={i}
-            g={ecran[i]}
-            couleurGroupe={s.g >= 0 ? groupes[s.g].couleur : GRIS_SOURDINE}
-            etat={e}
-            delai={reduit ? 0 : Math.round(delai)}
-            discret={discret}
-            survole={i === survol}
-          />
-        );
-      })}
+      {plan.map((p, i) => (
+        <SiegeSvg
+          key={i}
+          g={ecran[i]}
+          couleurGroupe={p.couleurGroupe}
+          etat={p.etat}
+          // Bascules sèches : délai tenu par l'ordonnanceur, pas par le CSS.
+          delai={p.discret ? 0 : p.delai}
+          discret={p.discret}
+        />
+      ))}
     </Box>
   );
 }
@@ -189,6 +203,101 @@ export function siegeSousPointeur(sieges: Siege[], ecran: SiegeEcran[], x: numbe
   return dansHemicycle(plan, Math.min(...angles), Math.max(...angles)) ? meilleur : null;
 }
 
+/** Ce qu'un siège affiche dans un état : attributs et transform du cercle. */
+type Apparence = { fill: string; fillOpacity: number; stroke: string; strokeOpacity: number; transform: string };
+
+function apparence(g: SiegeEcran, couleurGroupe: string, etat: Etat): Apparence {
+  const v = VISUELS[etat];
+  const couleur = v.couleur === "groupe" ? couleurGroupe : v.couleur;
+  return {
+    fill: couleur,
+    fillOpacity: v.opacite,
+    // Auréole : un trait de 3 r peint sous le remplissage, qui dépasse de
+    // 1,5 r. À l'échelle 1,6 : cœur de 16 px, auréole de 40 px.
+    stroke: v.halo ? couleur : "none",
+    strokeOpacity: v.halo ? 0.25 : 0,
+    transform: `translateY(${g.dy[v.soulevement]}px) scale(calc(var(--k) * ${v.echelle}))`,
+  };
+}
+
+const memeApparence = (a: Apparence, b: Apparence) =>
+  a.fill === b.fill && a.fillOpacity === b.fillOpacity && a.stroke === b.stroke && a.strokeOpacity === b.strokeOpacity && a.transform === b.transform;
+
+function ecrire(el: Element, a: Apparence) {
+  el.setAttribute("fill", a.fill);
+  el.setAttribute("fill-opacity", String(a.fillOpacity));
+  el.setAttribute("stroke", a.stroke);
+  el.setAttribute("stroke-opacity", String(a.strokeOpacity));
+  (el as SVGElement).style.transform = a.transform;
+}
+
+/**
+ * Balayage d'un vote (et retour aux couleurs de groupe) : chaque siège bascule
+ * à son délai. React écrit l'état final ; avant la peinture, les sièges qui
+ * doivent attendre reprennent leur apparence actuelle, puis une boucle
+ * d'images bascule seulement ceux dont l'heure est venue.
+ *
+ * Pourquoi pas transition-delay : 577 transitions en attente sont recalculées
+ * à chaque image sur le thread principal (≈ 30 images/s et des tâches de
+ * 100 à 200 ms en plein vote, le survol en retard). Ici, une dizaine de
+ * sièges sont touchés par image.
+ */
+function useBalayage(
+  svgRef: React.RefObject<SVGSVGElement | null>,
+  ecran: SiegeEcran[],
+  plan: { etat: Etat; couleurGroupe: string; delai: number; discret: boolean }[],
+  etat: EtatPoints
+) {
+  // Ce que montre chaque cercle, tel que nous l'avons écrit.
+  const affiche = React.useRef<Apparence[]>([]);
+  const dernierEtat = React.useRef<EtatPoints | null>(null);
+  const boucle = React.useRef(0);
+
+  React.useLayoutEffect(() => {
+    // Un rendu sans changement d'état (réglage, survol…) ne relance rien.
+    if (dernierEtat.current === etat) return;
+    dernierEtat.current = etat;
+    const cercles = svgRef.current?.children;
+    if (!cercles) return;
+    cancelAnimationFrame(boucle.current);
+
+    const attente: { i: number; delai: number; final: Apparence }[] = [];
+    plan.forEach((p, i) => {
+      const el = cercles[i];
+      if (!el) return;
+      const final = apparence(ecran[i], p.couleurGroupe, p.etat);
+      const avant = affiche.current[i];
+      if (p.discret && p.delai > 0 && avant && !memeApparence(avant, final)) {
+        ecrire(el, avant);
+        attente.push({ i, delai: p.delai, final });
+      } else {
+        // Balayage interrompu : React n'a réécrit que ce qui changeait par
+        // rapport à son propre rendu, le cercle peut montrer une étape ancienne.
+        if (avant && !memeApparence(avant, final)) ecrire(el, final);
+        affiche.current[i] = final;
+      }
+    });
+    if (!attente.length) return;
+
+    attente.sort((a, b) => a.delai - b.delai);
+    const debut = performance.now();
+    let k = 0;
+    const image = (t: number) => {
+      const ecoule = t - debut;
+      while (k < attente.length && attente[k].delai <= ecoule) {
+        const { i, final } = attente[k++];
+        const el = svgRef.current?.children[i];
+        if (el) ecrire(el, final);
+        affiche.current[i] = final;
+      }
+      if (k < attente.length) boucle.current = requestAnimationFrame(image);
+    };
+    boucle.current = requestAnimationFrame(image);
+  });
+
+  React.useEffect(() => () => cancelAnimationFrame(boucle.current), []);
+}
+
 /** Un siège ; ne se re-rend que si son état, sa couleur ou son délai change. */
 const SiegeSvg = React.memo(function SiegeSvg({
   g,
@@ -196,36 +305,36 @@ const SiegeSvg = React.memo(function SiegeSvg({
   etat,
   delai,
   discret,
-  survole,
 }: {
   g: SiegeEcran;
   couleurGroupe: string;
   etat: Etat;
   delai: number;
   discret: boolean;
-  survole: boolean;
 }) {
+  const a = apparence(g, couleurGroupe, etat);
   const v = VISUELS[etat];
-  const couleur = v.couleur === "groupe" ? couleurGroupe : v.couleur;
   return (
     <circle
       className="siege"
       cx={g.cx}
       cy={g.cy}
       r={g.r}
-      fill={couleur}
-      fillOpacity={v.opacite}
-      // Auréole : un trait de 3 r peint sous le remplissage, qui dépasse de
-      // 1,5 r. À l'échelle 1,6 : cœur de 16 px, auréole de 40 px.
-      stroke={v.halo ? couleur : "none"}
-      strokeOpacity={v.halo ? 0.25 : 0}
+      fill={a.fill}
+      fillOpacity={a.fillOpacity}
+      stroke={a.stroke}
+      strokeOpacity={a.strokeOpacity}
       strokeWidth={g.r * 3}
-      style={{
-        transform: `translateY(${g.dy[v.soulevement]}px) scale(calc(var(--k) * ${survole ? Math.max(v.echelle, ECHELLE_SURVOL) : v.echelle}))`,
-        // Le survol répond tout de suite, sans attendre le balayage.
-        transitionDelay: delai && !survole ? `${delai}ms` : undefined,
-        transitionDuration: survole ? "120ms" : discret ? "0s" : undefined,
-      }}
+      style={
+        {
+          transform: a.transform,
+          // Facteur appliqué au survol (data-survol) : 16 px, comme l'orateur.
+          "--survol": Math.max(1, ECHELLE_SURVOL / v.echelle),
+          // Le survol (scale, en dernier) répond tout de suite, sans attendre l'onde.
+          transitionDelay: delai ? `${delai}ms, ${delai}ms, ${delai}ms, ${delai}ms, ${delai}ms, 0s` : undefined,
+          transitionDuration: discret ? "0s, 0s, 0s, 0s, 0s, 120ms" : undefined,
+        } as React.CSSProperties
+      }
     />
   );
 });
@@ -251,7 +360,6 @@ export default React.memo(
     avant.sieges === apres.sieges &&
     avant.ecran === apres.ecran &&
     avant.groupes === apres.groupes &&
-    avant.survol === apres.survol &&
     avant.onSurvol === apres.onSurvol &&
     avant.balayage === apres.balayage &&
     avant.cascade === apres.cascade &&

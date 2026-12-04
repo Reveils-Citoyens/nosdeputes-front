@@ -112,9 +112,6 @@ export default function LegendeTempsForts({ nbSeances }: Props) {
             <Box component="span" sx={{ fontWeight: 600, color: ENCRE }}>Votes</Box> : sélection parmi
             les scrutins solennels, les votes les plus serrés et les scrutins à plus forte participation.
           </div>
-          <Box sx={{ color: "#6B7280" }}>
-            Source : comptes rendus et scrutins publics de l&apos;Assemblée nationale.
-          </Box>
           <Box
             component="button"
             type="button"

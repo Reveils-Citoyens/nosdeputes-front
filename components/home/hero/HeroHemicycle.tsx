@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { usePageNavigation } from "@/components/navigation/PageNavigation";
 import HemicycleSvg from "./HemicycleSvg";
 import CarteTempsFort from "./CarteTempsFort";
-import EtiquetteSiege from "./EtiquetteSiege";
+import EtiquetteSiege, { type EtiquetteHandle } from "./EtiquetteSiege";
 import LegendeTempsForts from "./LegendeTempsForts";
 import ReglagesHero, { useReglages } from "./ReglagesHero";
 import SearchBar, { type EtatRecherche } from "../SearchBar";
@@ -69,7 +69,11 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
   const [recherche, setRecherche] = React.useState<EtatRecherche>(RECHERCHE_INACTIVE);
   const sourdine = recherche.actif;
   // Siège sous la souris : il grossit et affiche « Nom [groupe] ».
-  const [survol, setSurvol] = React.useState<number | null>(null);
+  // Hors de l'état React : un survol ne re-rend pas la hero (577 sièges, la
+  // carte…). Le SVG marque le siège, l'étiquette se met à jour seule.
+  const survolRef = React.useRef<number | null>(null);
+  const etiquetteRef = React.useRef<EtiquetteHandle>(null);
+  const zoneRef = React.useRef<HTMLDivElement>(null);
 
   // Survol ou focus de la carte : le carrousel attend.
   const [carteSurvolee, setCarteSurvolee] = React.useState(false);
@@ -111,15 +115,28 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
   }, [sourdine, evenement, donnees, onde, apresVote]);
 
   const attenue = { transition: "opacity 300ms ease", opacity: sourdine ? 0.35 : 1 };
-  const siegeSurvole = survol !== null ? ecran[survol] : null;
-  const groupeSurvole = survol !== null ? donnees.groupes[sieges[survol].g] : undefined;
-  const occupant = survol !== null ? (donnees.occupants[survol] ?? null) : null;
+  // Données lues au survol, toujours à jour sans recréer le gestionnaire.
+  const contexte = React.useRef({ donnees, sieges, ecran });
+  contexte.current = { donnees, sieges, ecran };
+  const surSurvol = React.useCallback((i: number | null) => {
+    survolRef.current = i;
+    const { donnees: d, sieges: ss, ecran: ec } = contexte.current;
+    const groupe = i !== null ? d.groupes[ss[i].g] : undefined;
+    const occupant = i !== null ? (d.occupants[i] ?? null) : null;
+    etiquetteRef.current?.afficher(
+      i !== null && groupe
+        ? { ...enPourcentage(ec[i].cx, ec[i].cy), nom: occupant?.nom ?? groupe.libelle, abrev: groupe.abrev, couleur: groupe.couleur }
+        : null
+    );
+    if (zoneRef.current) zoneRef.current.style.cursor = occupant ? "pointer" : "";
+  }, []);
 
   // Clic sur un siège : la fiche du député. Cmd/Ctrl-clic ou clic molette :
   // un nouvel onglet, comme sur un lien.
   const navigation = usePageNavigation();
   const router = useRouter();
   const ouvrirFiche = (e: React.MouseEvent) => {
+    const occupant = survolRef.current !== null ? donnees.occupants[survolRef.current] : null;
     if (!occupant) return;
     const href = `/depute/${occupant.slug}`;
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) {
@@ -197,25 +214,13 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
               passe dessous et allonge le bloc parent. */}
           <Box
             sx={{ position: "relative" }}
-            style={{ cursor: occupant ? "pointer" : undefined }}
+            ref={zoneRef}
             onClick={ouvrirFiche}
             onAuxClick={(e) => e.button === 1 && ouvrirFiche(e)}
           >
             {/* Rendu dès le serveur : la hero s'ouvre sur un événement, jamais vide. */}
-            <HemicycleSvg sieges={sieges} ecran={ecran} groupes={donnees.groupes} etat={etatPoints} survol={survol} onSurvol={setSurvol} balayage={reglages.balayage} cascade={reglages.cascade} reduit={reduit} />
-            <EtiquetteSiege
-              reduit={reduit}
-              cible={
-                siegeSurvole && groupeSurvole
-                  ? {
-                      ...enPourcentage(siegeSurvole.cx, siegeSurvole.cy),
-                      nom: occupant?.nom ?? groupeSurvole.libelle,
-                      abrev: groupeSurvole.abrev,
-                      couleur: groupeSurvole.couleur,
-                    }
-                  : null
-              }
-            />
+            <HemicycleSvg sieges={sieges} ecran={ecran} groupes={donnees.groupes} etat={etatPoints} onSurvol={surSurvol} balayage={reglages.balayage} cascade={reglages.cascade} reduit={reduit} />
+            <EtiquetteSiege ref={etiquetteRef} reduit={reduit} />
           </Box>
           {/* Grand écran : la carte dans le creux de l'hémicycle. Plus étroit, le
               creux devient trop petit : elle passe dessous, dans le flux. */}

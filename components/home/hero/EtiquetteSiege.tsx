@@ -12,11 +12,8 @@ export type CibleEtiquette = {
   couleur: string;
 };
 
-type Props = {
-  /** Siège survolé, ou null : l'étiquette s'efface. */
-  cible: CibleEtiquette | null;
-  reduit: boolean;
-};
+/** Commande de l'étiquette : la cible (null : elle s'efface). */
+export type EtiquetteHandle = { afficher: (cible: CibleEtiquette | null) => void };
 
 const GLISSEMENT = "transform 140ms cubic-bezier(.2,.8,.2,1)";
 const FONDU = "opacity 120ms ease-out";
@@ -26,10 +23,15 @@ const FONDU = "opacity 120ms ease-out";
  * d'un député à l'autre, elle glisse jusqu'au nouveau siège ; elle apparaît
  * et disparaît en fondu, sur place.
  *
+ * Piloté par afficher() : la hero ne re-rend pas à chaque siège survolé.
+ *
  * Le calque d'ancrage fait la taille du cadre : un translate en % de sa
  * propre taille vaut donc un % du cadre. Seul le transform est animé.
  */
-export default function EtiquetteSiege({ cible, reduit }: Props) {
+const EtiquetteSiege = React.forwardRef<EtiquetteHandle, { reduit: boolean }>(function EtiquetteSiege({ reduit }, ref) {
+  // État local : un survol ne re-rend que l'étiquette, pas la hero.
+  const [cible, setCible] = React.useState<CibleEtiquette | null>(null);
+  React.useImperativeHandle(ref, () => ({ afficher: setCible }), []);
   // Dernière cible : l'étiquette s'efface avec son contenu, sans sauter.
   const derniere = React.useRef<CibleEtiquette | null>(null);
   if (cible) derniere.current = cible;
@@ -76,4 +78,6 @@ export default function EtiquetteSiege({ cible, reduit }: Props) {
       </Box>
     </Box>
   );
-}
+});
+
+export default EtiquetteSiege;
