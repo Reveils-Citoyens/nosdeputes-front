@@ -23,7 +23,8 @@ type Visuel = { couleur: "groupe" | string; echelle: number; soulevement: 0 | 1 
 /** soulevement : index dans SOULEVEMENTS (0, 12, 26, 40 px de plan). */
 const VISUELS: Record<Etat, Visuel> = {
   repos: { couleur: "groupe", echelle: 1, soulevement: 0, opacite: 0.9, halo: false },
-  orateur: { couleur: "groupe", echelle: 1.6, soulevement: 2, opacite: 1, halo: true },
+  // L'orateur grossit sur place : pas de soulèvement.
+  orateur: { couleur: "groupe", echelle: 1.6, soulevement: 0, opacite: 1, halo: true },
   reaction: { couleur: "groupe", echelle: 1.6, soulevement: 1, opacite: 0.95, halo: false },
   pour: { couleur: COULEURS_VOTE[0], echelle: 1, soulevement: 0, opacite: 1, halo: false },
   contre: { couleur: COULEURS_VOTE[1], echelle: 1, soulevement: 0, opacite: 1, halo: false },
@@ -40,7 +41,8 @@ type Props = {
   ecran: SiegeEcran[];
   groupes: GroupeHemicycle[];
   etat: EtatPoints;
-  allure: number;
+  /** Durée du balayage gauche → droite, en ms : la même vers un vote et vers les couleurs de groupe. */
+  balayage: number;
   reduit: boolean;
 };
 
@@ -84,8 +86,10 @@ const STYLE_REDUIT = {
  * Pendant un vote, chaque siège bascule d'un coup au bout de son délai : le
  * balayage gauche → droite, sans aucune interpolation.
  */
-function HemicycleSvg({ sieges, ecran, groupes, etat, allure, reduit }: Props) {
+function HemicycleSvg({ sieges, ecran, groupes, etat, balayage, reduit }: Props) {
   const parlants = etat.mode === "repos" ? new Set(etat.parlants) : null;
+  // Délai du siège le plus à droite = durée du balayage.
+  const pas = balayage / Math.max(1, sieges.length - 1);
   const surligne = etat.mode === "sourdine" ? etat.surligne : null;
 
   return (
@@ -104,7 +108,7 @@ function HemicycleSvg({ sieges, ecran, groupes, etat, allure, reduit }: Props) {
           e = i === surligne ? "recherche" : "sourdine";
         } else if (etat.mode === "vote") {
           e = POSITIONS[Number(etat.positions[i] ?? 3)] ?? "nonVotant";
-          delai = (s.ord * 1.5) / allure;
+          delai = s.ord * pas;
           discret = true;
         } else if (parlants!.has(i)) {
           e = "orateur";
@@ -112,7 +116,7 @@ function HemicycleSvg({ sieges, ecran, groupes, etat, allure, reduit }: Props) {
           e = "reaction";
           delai = Math.abs(s.ord - etat.onde.ancre) * 5;
         } else if (etat.liberation) {
-          delai = (s.ord * 0.6) / allure;
+          delai = s.ord * pas;
           discret = true;
         }
         return (
@@ -206,7 +210,7 @@ export default React.memo(
     avant.sieges === apres.sieges &&
     avant.ecran === apres.ecran &&
     avant.groupes === apres.groupes &&
-    avant.allure === apres.allure &&
+    avant.balayage === apres.balayage &&
     avant.reduit === apres.reduit &&
     memesEtats(avant.etat, apres.etat)
 );
