@@ -25,7 +25,7 @@ type Phase = "frappe" | "pause" | "effacement";
  * place du texte indicatif. Purement décoratif : aria-hidden, le champ garde
  * son aria-label.
  */
-export default function ExemplesRecherche({ exemples, reduit, taille = 17 }: Props) {
+export default function ExemplesRecherche({ exemples, reduit, taille = 16 }: Props) {
   const [i, setI] = React.useState(0);
   // Rendu serveur et mouvement réduit : l'exemple complet, sans curseur.
   const [n, setN] = React.useState<number>(Number.MAX_SAFE_INTEGER);
@@ -103,18 +103,19 @@ export default function ExemplesRecherche({ exemples, reduit, taille = 17 }: Pro
         height: 24,
         whiteSpace: "nowrap",
         overflow: "hidden",
-        color: "#6B7280",
+        color: "#71717A", // Gray/500
         fontSize: taille,
+        lineHeight: "24px",
       }}
     >
       <span>{ex[0]}</span>
-      <Box component="span" sx={{ ml: "6px", color: "#374151" }}>
+      <Box component="span" sx={{ ml: "6px", color: "#18181B" }}>
         {ex[1].slice(0, n)}
       </Box>
       <Box
         component="span"
-        sx={{ display: "inline-block", width: 2, ml: "2px", borderRadius: 1, bgcolor: "#374151" }}
-        style={{ height: Math.round(taille * 1.15), opacity: !reduit && curseur ? 1 : 0 }}
+        sx={{ display: "inline-block", width: 2, height: 20, ml: "2px", borderRadius: "1px", bgcolor: "#18181B" }}
+        style={{ opacity: !reduit && curseur ? 1 : 0 }}
       />
     </Box>
   );

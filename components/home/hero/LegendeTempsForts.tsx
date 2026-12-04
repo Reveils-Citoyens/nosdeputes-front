@@ -2,13 +2,12 @@
 import * as React from "react";
 import Box from "@mui/material/Box";
 
-type Props = { seance: string; nbSeances: number };
+type Props = { nbSeances: number };
 
-// Texte sur la pastille grise : presque-noir en opacité, jamais un gris.
-const ENCRE = "#111827";
-const ENCRE_SECONDAIRE = "rgba(17,24,39,0.72)";
+const ENCRE = "#18181B"; // Gray/900
+const GRIS = "#71717A"; // Gray/500
 
-export default function LegendeTempsForts({ seance, nbSeances }: Props) {
+export default function LegendeTempsForts({ nbSeances }: Props) {
   const [ouvert, setOuvert] = React.useState(false);
   const racine = React.useRef<HTMLDivElement>(null);
   const bouton = React.useRef<HTMLButtonElement>(null);
@@ -36,40 +35,19 @@ export default function LegendeTempsForts({ seance, nbSeances }: Props) {
   return (
     <Box
       ref={racine}
-      sx={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", gap: "12px" }}
+      sx={{
+        position: "relative",
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: "8px 4px",
+        fontSize: 14,
+        lineHeight: "16px",
+        color: GRIS,
+      }}
     >
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          gap: "8px",
-          height: 32,
-          pl: "12px",
-          pr: "14px",
-          borderRadius: 999,
-          bgcolor: "#F3F4F6",
-          color: ENCRE_SECONDAIRE,
-          whiteSpace: "nowrap",
-          fontSize: 13,
-        }}
-      >
-        <Box
-          component="span"
-          aria-hidden="true"
-          sx={{
-            flex: "none",
-            width: 8,
-            height: 8,
-            borderRadius: "4px",
-            bgcolor: "#7B5CC0",
-            boxShadow: "0 0 0 3px rgba(123,92,192,0.2)",
-          }}
-        />
-        <span>Temps forts des {nbSeances} dernières séances ·</span>
-        <Box component="span" sx={{ fontWeight: 600, color: ENCRE }}>
-          {seance}
-        </Box>
-      </Box>
+      <span>Résumé des temps forts des {nbSeances} dernières séances.</span>
       <Box
         component="button"
         type="button"
@@ -80,13 +58,15 @@ export default function LegendeTempsForts({ seance, nbSeances }: Props) {
         sx={{
           border: 0,
           bgcolor: "transparent",
-          p: "6px 0",
+          p: 0,
           fontFamily: "inherit",
-          fontSize: 13,
-          color: "#374151",
+          fontSize: "inherit",
+          lineHeight: "inherit",
+          color: "inherit",
           textDecoration: "underline",
           textUnderlineOffset: "3px",
           cursor: "pointer",
+          "&:focus-visible": { outline: `2px solid ${ENCRE}`, outlineOffset: 2, borderRadius: "2px" },
         }}
       >
         Comment c&apos;est choisi ?
@@ -98,7 +78,7 @@ export default function LegendeTempsForts({ seance, nbSeances }: Props) {
           aria-label="Comment sont choisis ces temps forts"
           sx={{
             position: "absolute",
-            bottom: 44,
+            bottom: 28,
             left: "50%",
             width: 420,
             ml: "-210px",

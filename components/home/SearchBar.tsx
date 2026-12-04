@@ -9,7 +9,7 @@ import {
   Stack,
   Avatar,
 } from "@mui/material";
-import { ArrowForward as ArrowForwardIcon } from "@mui/icons-material";
+import { ArrowForward as ArrowForwardIcon, Search as SearchIcon } from "@mui/icons-material";
 import DossierBadge from "@/components/folders/DossierBadge";
 import debounce from "@/utils/debounce";
 import Link from "@/components/navigation/NavigationLink";
@@ -69,7 +69,7 @@ export type EtatRecherche = {
 };
 
 type SearchBarProps = {
-  /** « hero » : 620 × 60 dans la hero de l'accueil, sans ligne d'exemple. */
+  /** « hero » : 512 × 60 dans la hero de l'accueil (maquette Figma), loupe à gauche, sans ligne d'exemple. */
   variante?: "defaut" | "hero";
   /** Remplace le texte indicatif tant que le champ est vide (décoratif). */
   exemples?: React.ReactNode;
@@ -143,7 +143,7 @@ export default function SearchBar({ variante = "defaut", exemples, onEtatChange 
   }, [onEtatChange, focus, inputValue, survol, value, actuersOptions, dossierOptions]);
 
   return (
-    <Box sx={{ maxWidth: hero ? 620 : 709, width: "100%" }}>
+    <Box sx={{ maxWidth: hero ? 512 : 709, width: "100%" }}>
       <Autocomplete
         // Identifiant fixe plutôt que dérivé de `useId` : celui-ci encode la
         // position dans l'arbre React, qui diffère entre le rendu serveur en
@@ -208,8 +208,16 @@ export default function SearchBar({ variante = "defaut", exemples, onEtatChange 
                   boxShadow: "0px 6px 25px rgba(0, 0, 0, 0.12)",
                 },
                 ...(hero && {
-                  fontSize: 17,
-                  "&.Mui-focused": { boxShadow: "0 0 0 2px #111827, 0 16px 40px rgba(17,24,39,0.16)" },
+                  pl: "24px",
+                  pr: "16px",
+                  fontSize: 16,
+                  color: "#18181B",
+                  // Shadow/xl de la maquette.
+                  boxShadow: "0 8px 12px rgba(26,32,44,0.04), 0 16px 32px rgba(26,32,44,0.08)",
+                  "&:hover": { boxShadow: "0 8px 12px rgba(26,32,44,0.04), 0 16px 32px rgba(26,32,44,0.08)" },
+                  "& .MuiOutlinedInput-notchedOutline": { border: "1px solid rgba(24,24,27,0.3)" },
+                  "&.Mui-focused .MuiOutlinedInput-notchedOutline": { border: "2px solid #18181B" },
+                  "& .MuiAutocomplete-input": { pl: "0 !important" },
                 }),
               },
             }}
@@ -225,13 +233,15 @@ export default function SearchBar({ variante = "defaut", exemples, onEtatChange 
               ...params.InputProps,
               startAdornment: (
                 <>
+                  {hero && <SearchIcon aria-hidden="true" sx={{ fontSize: 20, color: "#18181B", mr: "12px", flex: "none" }} />}
                   {params.InputProps.startAdornment}
                   {exemples && inputValue === "" && (
                     <Box
                       aria-hidden="true"
                       sx={{
                         position: "absolute",
-                        left: "21px",
+                        // Après la loupe : 24 px de marge, 20 px d'icône, 12 px d'écart.
+                        left: hero ? "56px" : "21px",
                         right: 56,
                         top: "50%",
                         mt: "-12px",

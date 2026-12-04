@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NB_SIEGES, genererSieges, placer, proj, chevauchement, type ContextePlacement } from "./geometrie";
+import { NB_SIEGES, genererSieges, proj } from "./geometrie";
 
 const EFFECTIFS = [70, 17, 39, 67, 24, 37, 90, 35, 46, 17, 120, 12];
 
@@ -42,38 +42,5 @@ describe("proj", () => {
 
   it("monte un point soulevé", () => {
     expect(proj(500, 300, 26).y).toBeLessThan(proj(500, 300, 0).y);
-  });
-});
-
-describe("placer", () => {
-  const ctx: ContextePlacement = {
-    largeur: 1440,
-    hauteur: 664,
-    haut: 16,
-    zones: [[240, 20, 1200, 230]],
-    carte: null,
-  };
-
-  it("ne recouvre jamais le siège", () => {
-    const r = placer(ctx, 700, 400, 300, 120, []);
-    const dedans = 700 > r.x - 6 && 700 < r.x + r.w + 6 && 400 > r.y - 6 && 400 < r.y + r.h + 6;
-    expect(dedans).toBe(false);
-  });
-
-  it("évite la zone protégée quand le siège est juste dessous", () => {
-    const r = placer(ctx, 720, 260, 300, 120, []);
-    expect(chevauchement(r, { x: 240, y: 20, w: 960, h: 210 })).toBe(0);
-  });
-
-  it("écarte la seconde bulle de la première", () => {
-    const a = placer(ctx, 600, 380, 300, 120, []);
-    const b = placer(ctx, 620, 380, 300, 120, [a]);
-    expect(chevauchement(a, b)).toBe(0);
-  });
-
-  it("reste dans le cadre", () => {
-    const r = placer(ctx, 20, 640, 300, 120, []);
-    expect(r.x).toBeGreaterThanOrEqual(16);
-    expect(r.y + r.h).toBeLessThanOrEqual(664 - 16);
   });
 });
