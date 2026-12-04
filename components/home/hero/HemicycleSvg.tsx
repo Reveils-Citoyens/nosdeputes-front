@@ -43,6 +43,12 @@ type Props = {
   etat: EtatPoints;
   /** Durée du balayage gauche → droite, en ms : la même vers un vote et vers les couleurs de groupe. */
   balayage: number;
+  /**
+   * Part du balayage consacrée à la cascade dans chaque tranche (0 à 1) : les
+   * points d'un même rayon basculent un par un, du centre vers l'extérieur,
+   * au lieu de basculer ensemble.
+   */
+  cascade: number;
   reduit: boolean;
 };
 
@@ -86,10 +92,14 @@ const STYLE_REDUIT = {
  * Pendant un vote, chaque siège bascule d'un coup au bout de son délai : le
  * balayage gauche → droite, sans aucune interpolation.
  */
-function HemicycleSvg({ sieges, ecran, groupes, etat, balayage, reduit }: Props) {
+function HemicycleSvg({ sieges, ecran, groupes, etat, balayage, cascade, reduit }: Props) {
   const parlants = etat.mode === "repos" ? new Set(etat.parlants) : null;
-  // Délai du siège le plus à droite = durée du balayage.
-  const pas = balayage / Math.max(1, sieges.length - 1);
+  // Délai d'un siège : sa place gauche → droite, plus son rang dans la tranche.
+  // Le dernier siège du dernier rang bascule au bout de la durée du balayage.
+  const dernierOrd = Math.max(1, sieges.length - 1);
+  const dernierRang = Math.max(1, ...sieges.map((s) => s.rang));
+  const delaiBalayage = (s: Siege) =>
+    (s.ord / dernierOrd) * balayage * (1 - cascade) + (s.rang / dernierRang) * balayage * cascade;
   const surligne = etat.mode === "sourdine" ? etat.surligne : null;
 
   return (
@@ -108,7 +118,7 @@ function HemicycleSvg({ sieges, ecran, groupes, etat, balayage, reduit }: Props)
           e = i === surligne ? "recherche" : "sourdine";
         } else if (etat.mode === "vote") {
           e = POSITIONS[Number(etat.positions[i] ?? 3)] ?? "nonVotant";
-          delai = s.ord * pas;
+          delai = delaiBalayage(s);
           discret = true;
         } else if (parlants!.has(i)) {
           e = "orateur";
@@ -116,7 +126,7 @@ function HemicycleSvg({ sieges, ecran, groupes, etat, balayage, reduit }: Props)
           e = "reaction";
           delai = Math.abs(s.ord - etat.onde.ancre) * 5;
         } else if (etat.liberation) {
-          delai = s.ord * pas;
+          delai = delaiBalayage(s);
           discret = true;
         }
         return (
@@ -211,6 +221,7 @@ export default React.memo(
     avant.ecran === apres.ecran &&
     avant.groupes === apres.groupes &&
     avant.balayage === apres.balayage &&
+    avant.cascade === apres.cascade &&
     avant.reduit === apres.reduit &&
     memesEtats(avant.etat, apres.etat)
 );

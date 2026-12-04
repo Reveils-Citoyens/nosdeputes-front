@@ -7,7 +7,7 @@ import CarteTempsFort from "./CarteTempsFort";
 import EtiquetteSiege from "./EtiquetteSiege";
 import LegendeTempsForts from "./LegendeTempsForts";
 import ExemplesRecherche from "./ExemplesRecherche";
-import ReglagesHero, { useBalayage } from "./ReglagesHero";
+import ReglagesHero, { useReglages } from "./ReglagesHero";
 import SearchBar, { type EtatRecherche } from "../SearchBar";
 import { exemplesRecherche, siegeActeur } from "./recherche";
 import { VUE, enPourcentage, genererSieges, siegesEcran } from "./geometrie";
@@ -56,7 +56,7 @@ const RECHERCHE_INACTIVE: EtatRecherche = { actif: false, acteur: null, dossier:
 export default function HeroHemicycle({ donnees, reactions = false }: Props) {
   const reduit = useMouvementReduit();
   const actif = useVisible();
-  const [balayage, setBalayage] = useBalayage();
+  const [reglages, setReglages] = useReglages();
 
   const sieges = React.useMemo(() => genererSieges(donnees.groupes.map((g) => g.sieges)), [donnees.groupes]);
   const ecran = React.useMemo(() => siegesEcran(sieges), [sieges]);
@@ -120,7 +120,7 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
       sens={carrousel.sens}
       manuel={carrousel.manuel}
       reduit={reduit}
-      balayage={balayage}
+      balayage={reglages.balayage}
       masque={sourdine}
       onPrecedent={carrousel.precedent}
       onSuivant={carrousel.suivant}
@@ -175,7 +175,7 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
       <Box sx={{ position: "relative", maxWidth: VUE.largeur, mx: "auto", mt: { xs: 3, md: 1 }, px: { xs: 2, md: 4, lg: 0 } }}>
         <Box sx={{ position: "relative" }}>
           {/* Rendu dès le serveur : la hero s'ouvre sur un événement, jamais vide. */}
-          <HemicycleSvg sieges={sieges} ecran={ecran} groupes={donnees.groupes} etat={etatPoints} balayage={balayage} reduit={reduit} />
+          <HemicycleSvg sieges={sieges} ecran={ecran} groupes={donnees.groupes} etat={etatPoints} balayage={reglages.balayage} cascade={reglages.cascade} reduit={reduit} />
           {siegeTrouve && recherche.acteur && (
             <EtiquetteSiege
               {...enPourcentage(siegeTrouve.cx, siegeTrouve.cy + siegeTrouve.dy[3])}
@@ -206,7 +206,7 @@ export default function HeroHemicycle({ donnees, reactions = false }: Props) {
       <Box sx={{ mt: { xs: 3, lg: "50px" }, px: 2 }} style={attenue}>
         <LegendeTempsForts nbSeances={donnees.seances.length} />
       </Box>
-      <ReglagesHero balayage={balayage} onBalayage={setBalayage} />
+      <ReglagesHero reglages={reglages} onChange={setReglages} />
     </Box>
   );
 }
